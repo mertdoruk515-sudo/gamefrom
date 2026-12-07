@@ -52,10 +52,16 @@ async function handleLogout() {
    <a className="logo" href="#top"><span className="logoMark">G</span><span>GAME<span className="purple">FROM</span><small>YOUR GAME MARKETPLACE</small></span></a>
    <nav className={menu?'nav open':'nav'}><a href="#kategoriler">Kategoriler</a><a href="#urunler">Ürünleri keşfet</a><a href="#satici">Satıcı ol</a><a href="#guven">Güvenli alışveriş</a></nav>
    <div className="headerActions"><button className="iconBtn" aria-label="Sepet"><ShoppingCart/><b>{cart.length}</b></button>{userEmail ? (
-  <button className="loginBtn" onClick={handleLogout}>
-    <UserRound size={17} />
-    {userEmail} · Çıkış Yap
-  </button>
+  <>
+    <a href="/profile" className="loginBtn">
+      <UserRound size={17} />
+      {userEmail}
+    </a>
+
+    <button className="loginBtn" onClick={handleLogout}>
+      Çıkış Yap
+    </button>
+  </>
 ) : (
   <a href="/login" className="loginBtn">
     <UserRound size={17} /> Giriş Yap
