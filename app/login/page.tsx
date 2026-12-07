@@ -199,10 +199,10 @@ export default function LoginPage() {
 
       <header className="topbar">
         <Link href="/" className="logo">
-          <span className="logo-mark">GF</span>
-          <span className="logo-name">
-            Game<span>From</span>
-          </span>
+          <img
+            src="/gamefrom-logo.png"
+            alt="GameFrom Logo"
+          />
         </Link>
 
         <div className="top-actions">
@@ -427,33 +427,15 @@ export default function LoginPage() {
         .logo {
           display: flex;
           align-items: center;
-          gap: 12px;
           text-decoration: none;
         }
 
-        .logo-mark {
-          display: grid;
-          place-items: center;
-          width: 48px;
-          height: 48px;
-          border-radius: 12px;
-          background: linear-gradient(135deg, #eeeeee, #a855f7);
-          color: #10091b;
-          font-size: 23px;
-          font-weight: 1000;
-          font-style: italic;
-          box-shadow: 0 0 22px #9333ea66;
-        }
-
-        .logo-name {
-          color: white;
-          font-size: 27px;
-          font-weight: 900;
-          letter-spacing: -1px;
-        }
-
-        .logo-name span {
-          color: #a855f7;
+        .logo img {
+          display: block;
+          width: 190px;
+          height: 65px;
+          object-fit: contain;
+          object-position: left center;
         }
 
         .top-actions {
@@ -796,14 +778,9 @@ export default function LoginPage() {
             padding: 17px 5%;
           }
 
-          .logo-mark {
-            width: 40px;
-            height: 40px;
-            font-size: 19px;
-          }
-
-          .logo-name {
-            font-size: 22px;
+          .logo img {
+            width: 145px;
+            height: 50px;
           }
 
           .top-register {
