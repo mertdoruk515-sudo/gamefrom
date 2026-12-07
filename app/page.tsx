@@ -20,6 +20,30 @@ const categories = [
 const money = (n:number) => new Intl.NumberFormat('tr-TR',{style:'currency',currency:'TRY',maximumFractionDigits:0}).format(n);
 export default function Home(){
  const [query,setQuery]=useState(''); const [category,setCategory]=useState('Tümü'); const [cart,setCart]=useState<number[]>([]); const [menu,setMenu]=useState(false);
+ const [userEmail, setUserEmail] = useState<string | null>(null);
+
+useEffect(() => {
+  if (!supabase) return;
+
+  supabase.auth.getSession().then(({ data }) => {
+    setUserEmail(data.session?.user.email ?? null);
+  });
+
+  const {
+    data: { subscription },
+  } = supabase.auth.onAuthStateChange((_event, session) => {
+    setUserEmail(session?.user.email ?? null);
+  });
+
+  return () => subscription.unsubscribe();
+}, []);
+
+async function handleLogout() {
+  if (!supabase) return;
+
+  await supabase.auth.signOut();
+  window.location.href = '/';
+}
  const filtered=useMemo(()=>products.filter(p=>(category==='Tümü'||p.category===category)&&`${p.title} ${p.game} ${p.category}`.toLocaleLowerCase('tr').includes(query.toLocaleLowerCase('tr'))),[query,category]);
  return <main>
   <div className="topline">GAMEFROM'A HOŞ GELDİN — OYUN ALIŞVERİŞİNİN YENİ ADRESİ <span>Güvenli alışveriş deneyimi</span></div>
