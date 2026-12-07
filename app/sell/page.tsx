@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -13,6 +14,8 @@ export default function SellPage() {
   const [category, setCategory] = useState('Oyun Parası');
   const [price, setPrice] = useState('');
   const [stock, setStock] = useState('1');
+  const [images, setImages] = useState<File[]>([]);
+  const [previews, setPreviews] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
 
@@ -27,6 +30,42 @@ export default function SellPage() {
     });
   }, [router]);
 
+  useEffect(() => {
+    const urls = images.map((file) => URL.createObjectURL(file));
+    setPreviews(urls);
+
+    return () => urls.forEach((url) => URL.revokeObjectURL(url));
+  }, [images]);
+
+  function handleImages(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files || []);
+
+    if (files.length > 5) {
+      setMessage('En fazla 5 fotoğraf seçebilirsin.');
+      e.target.value = '';
+      return;
+    }
+
+    const valid = files.every((file) =>
+      ['image/jpeg', 'image/png', 'image/webp'].includes(file.type)
+    );
+
+    if (!valid) {
+      setMessage('Sadece JPG, PNG veya WEBP fotoğrafları yükleyebilirsin.');
+      e.target.value = '';
+      return;
+    }
+
+    if (files.some((file) => file.size > 5 * 1024 * 1024)) {
+      setMessage('Her fotoğraf en fazla 5 MB olabilir.');
+      e.target.value = '';
+      return;
+    }
+
+    setMessage('');
+    setImages(files);
+  }
+
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
@@ -35,37 +74,71 @@ export default function SellPage() {
       return;
     }
 
+    if (images.length > 5) {
+      setMessage('En fazla 5 fotoğraf yükleyebilirsin.');
+      return;
+    }
+
     setLoading(true);
     setMessage('');
 
-    const { data: { user } } = await supabase.auth.getUser();
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
 
-    if (!user) {
-      router.replace('/login');
-      return;
+      if (!user) {
+        router.replace('/login');
+        return;
+      }
+
+      const imageUrls: string[] = [];
+
+      for (const file of images) {
+        const safeName = file.name.replace(/[^a-zA-Z0-9.-]/g, '-');
+        const path = `${user.id}/${crypto.randomUUID()}-${safeName}`;
+
+        const { error: uploadError } = await supabase.storage
+          .from('product-images')
+          .upload(path, file, {
+            cacheControl: '3600',
+            upsert: false,
+          });
+
+        if (uploadError) throw uploadError;
+
+        const { data } = supabase.storage
+          .from('product-images')
+          .getPublicUrl(path);
+
+        imageUrls.push(data.publicUrl);
+      }
+
+      const { error } = await supabase.from('products').insert({
+        seller_id: user.id,
+        title,
+        description,
+        category,
+        price: Number(price),
+        stock: Number(stock),
+        image_urls: imageUrls,
+        image_url: imageUrls[0] || null,
+      });
+
+      if (error) throw error;
+
+      setMessage('İlanın başarıyla gönderildi! Fotoğrafların yüklendi.');
+      setTitle('');
+      setDescription('');
+      setPrice('');
+      setStock('1');
+      setImages([]);
+    } catch (error) {
+      setMessage(
+        'Hata: ' +
+          (error instanceof Error ? error.message : 'Bir sorun oluştu.')
+      );
+    } finally {
+      setLoading(false);
     }
-
-    const { error } = await supabase.from('products').insert({
-      seller_id: user.id,
-      title,
-      description,
-      category,
-      price: Number(price),
-      stock: Number(stock),
-    });
-
-    setLoading(false);
-
-    if (error) {
-      setMessage('Hata: ' + error.message);
-      return;
-    }
-
-    setMessage('İlanın başarıyla gönderildi! Onay bekliyor.');
-    setTitle('');
-    setDescription('');
-    setPrice('');
-    setStock('1');
   }
 
   return (
@@ -123,8 +196,39 @@ export default function SellPage() {
             required
           />
 
+          <label>Ürün fotoğrafları (En fazla 5)</label>
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            multiple
+            onChange={handleImages}
+          />
+
+          <p>JPG, PNG veya WEBP. Her fotoğraf en fazla 5 MB.</p>
+
+          <div style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+            gap: '10px',
+            marginTop: '12px'
+          }}>
+            {previews.map((src, index) => (
+              <img
+                key={src}
+                src={src}
+                alt={`Fotoğraf ${index + 1}`}
+                style={{
+                  width: '100%',
+                  height: '110px',
+                  objectFit: 'cover',
+                  borderRadius: '10px'
+                }}
+              />
+            ))}
+          </div>
+
           <button type="submit" disabled={loading}>
-            {loading ? 'Gönderiliyor...' : 'İlanı Yayınla'}
+            {loading ? 'Yükleniyor...' : 'İlanı Yayınla'}
           </button>
         </form>
 
@@ -136,4 +240,6 @@ export default function SellPage() {
       </div>
     </main>
   );
+}
+
 }
