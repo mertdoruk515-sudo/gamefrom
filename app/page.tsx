@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
@@ -6,7 +7,7 @@ import { supabase } from '../lib/supabase';
 import {
   Search, ShoppingCart, UserRound, Gamepad2, Coins, Gem,
   ShieldCheck, Zap, Headphones, ChevronRight, Menu, X,
-  Heart, SlidersHorizontal
+  Heart, SlidersHorizontal, Plus
 } from 'lucide-react';
 
 type Product = {
@@ -134,6 +135,22 @@ export default function Home() {
         </nav>
 
         <div className="headerActions">
+          <a
+            href="/sell"
+            className="loginBtn"
+            style={{
+              background: 'linear-gradient(135deg, #8b5cf6, #6d28d9)',
+              color: '#fff',
+              border: 'none',
+              fontWeight: 700,
+              gap: 7,
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <Plus size={17} />
+            İlan Oluştur
+          </a>
+
           <button className="iconBtn" aria-label="Sepet">
             <ShoppingCart />
             <b>{cart.length}</b>
@@ -143,7 +160,7 @@ export default function Home() {
             <>
               <a href="/profile" className="loginBtn">
                 <UserRound size={17} />
-                {userEmail}
+                Hesabım
               </a>
               <button className="loginBtn" onClick={handleLogout}>
                 Çıkış Yap
@@ -435,3 +452,4 @@ export default function Home() {
     </main>
   );
 }
+
