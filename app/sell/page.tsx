@@ -1,6 +1,7 @@
 
 
 
+
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -21,6 +22,16 @@ export default function SellPage() {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
 
+  const numericPrice = Number(price);
+  const commission = numericPrice > 0 ? numericPrice * 0.05 : 0;
+  const sellerEarnings = numericPrice > 0 ? numericPrice * 0.95 : 0;
+
+  const money = (amount: number) =>
+    amount.toLocaleString('tr-TR', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+
   useEffect(() => {
     if (!supabase) {
       router.replace('/login');
@@ -35,9 +46,7 @@ export default function SellPage() {
   useEffect(() => {
     const urls = images.map((file) => URL.createObjectURL(file));
     setPreviews(urls);
-const numericPrice = Number(price);
-const commission = numericPrice > 0 ? numericPrice * 0.05 : 0;
-const sellerEarnings = numericPrice > 0 ? numericPrice * 0.95 : 0;
+
     return () => urls.forEach((url) => URL.revokeObjectURL(url));
   }, [images]);
 
@@ -78,8 +87,13 @@ const sellerEarnings = numericPrice > 0 ? numericPrice * 0.95 : 0;
       return;
     }
 
-    if (images.length > 5) {
-      setMessage('En fazla 5 fotoğraf yükleyebilirsin.');
+    if (!Number.isFinite(numericPrice) || numericPrice <= 0) {
+      setMessage('Lütfen geçerli bir satış fiyatı gir.');
+      return;
+    }
+
+    if (!Number.isInteger(Number(stock)) || Number(stock) < 0) {
+      setMessage('Stok adedi sıfır veya daha büyük tam sayı olmalı.');
       return;
     }
 
@@ -121,7 +135,7 @@ const sellerEarnings = numericPrice > 0 ? numericPrice * 0.95 : 0;
         title,
         description,
         category,
-        price: Number(price),
+        price: numericPrice,
         stock: Number(stock),
         image_urls: imageUrls,
         image_url: imageUrls[0] || null,
@@ -160,7 +174,7 @@ const sellerEarnings = numericPrice > 0 ? numericPrice * 0.95 : 0;
           <div className="eyebrow">GAMEFROM SATICI MERKEZİ</div>
           <h1>Yeni ilanını <span>yayınla.</span></h1>
           <p>
-            Ürününü binlerce oyuncuyla buluştur. Bilgileri doldur,
+            Ürününü oyuncularla buluştur. Bilgileri doldur,
             görsellerini ekle ve satışa hazırlan.
           </p>
         </div>
@@ -225,17 +239,6 @@ const sellerEarnings = numericPrice > 0 ? numericPrice * 0.95 : 0;
             </div>
 
             <div className="twoColumns">
-              <div className="commissionBox">
-  <div>
-    <span>GameFrom komisyonu (%5)</span>
-    <strong>{commission.toFixed(2)} TL</strong>
-  </div>
-
-  <div className="sellerEarnings">
-    <span>Satıştan eline geçecek tutar</span>
-    <strong>{sellerEarnings.toFixed(2)} TL</strong>
-  </div>
-</div>
               <div className="field">
                 <label>SATIŞ FİYATI (₺)</label>
                 <input
@@ -247,7 +250,7 @@ const sellerEarnings = numericPrice > 0 ? numericPrice * 0.95 : 0;
                   placeholder="250"
                   required
                 />
-                <small>Ürünün satış fiyatı.</small>
+                <small>Alıcının ödeyeceği satış fiyatı.</small>
               </div>
 
               <div className="field">
@@ -262,6 +265,18 @@ const sellerEarnings = numericPrice > 0 ? numericPrice * 0.95 : 0;
                 />
                 <small>Satışa sunulan miktar.</small>
               </div>
+            </div>
+
+            <div className="commissionBox">
+              <div className="commissionRow">
+                <span>GameFrom komisyonu (%5)</span>
+                <strong>{money(commission)} TL</strong>
+              </div>
+              <div className="commissionRow sellerEarnings">
+                <span>Satıştan eline geçecek tutar</span>
+                <strong>{money(sellerEarnings)} TL</strong>
+              </div>
+              <p>Her satışta ürün fiyatının %5'i platform komisyonu olarak hesaplanır.</p>
             </div>
 
             <div className="divider" />
@@ -397,9 +412,7 @@ const sellerEarnings = numericPrice > 0 ? numericPrice * 0.95 : 0;
           text-decoration: none;
           font-size: 14px;
         }
-        .intro {
-          padding: 55px 0 35px;
-        }
+        .intro { padding: 55px 0 35px; }
         .eyebrow {
           color: #ae83ff;
           font-size: 11px;
@@ -452,10 +465,7 @@ const sellerEarnings = numericPrice > 0 ? numericPrice * 0.95 : 0;
           font-size: 13px;
           flex-shrink: 0;
         }
-        .sectionTitle h2 {
-          margin: 0 0 5px;
-          font-size: 18px;
-        }
+        .sectionTitle h2 { margin: 0 0 5px; font-size: 18px; }
         .sectionTitle p {
           margin: 0;
           color: #858095;
@@ -487,14 +497,8 @@ const sellerEarnings = numericPrice > 0 ? numericPrice * 0.95 : 0;
         .field input:focus, .field select:focus, .field textarea:focus {
           border-color: #9865f5;
         }
-        .field input::placeholder, .field textarea::placeholder {
-          color: #656074;
-        }
-        .field textarea {
-          resize: vertical;
-          min-height: 130px;
-          line-height: 1.6;
-        }
+        .field input::placeholder, .field textarea::placeholder { color: #656074; }
+        .field textarea { resize: vertical; min-height: 130px; line-height: 1.6; }
         .field small {
           display: block;
           color: #777286;
@@ -511,6 +515,37 @@ const sellerEarnings = numericPrice > 0 ? numericPrice * 0.95 : 0;
           background: #28253a;
           margin: 30px 0;
         }
+        .commissionBox {
+          background: #191426;
+          border: 1px solid #493568;
+          border-radius: 12px;
+          padding: 17px;
+          margin: -5px 0 25px;
+        }
+        .commissionRow {
+          display: flex;
+          justify-content: space-between;
+          gap: 10px;
+          color: #aaa2bb;
+          font-size: 12px;
+          padding: 8px 0;
+        }
+        .commissionRow strong { color: #f0eaff; white-space: nowrap; }
+        .sellerEarnings {
+          border-top: 1px solid #3a2c50;
+          margin-top: 8px;
+          padding-top: 15px;
+        }
+        .sellerEarnings strong {
+          color: #a8f0bd;
+          font-size: 17px;
+        }
+        .commissionBox > p {
+          color: #898399;
+          font-size: 11px;
+          line-height: 1.5;
+          margin: 12px 0 0;
+        }
         .uploadArea {
           min-height: 155px;
           border: 1px dashed #66518f;
@@ -524,12 +559,8 @@ const sellerEarnings = numericPrice > 0 ? numericPrice * 0.95 : 0;
           gap: 10px;
           cursor: pointer;
           padding: 18px;
-          transition: .2s;
         }
-        .uploadArea:hover {
-          border-color: #b38aff;
-          background: #1c162b;
-        }
+        .uploadArea:hover { border-color: #b38aff; background: #1c162b; }
         .uploadIcon {
           width: 38px;
           height: 38px;
@@ -541,10 +572,7 @@ const sellerEarnings = numericPrice > 0 ? numericPrice * 0.95 : 0;
           font-size: 26px;
         }
         .uploadArea strong { font-size: 14px; }
-        .uploadArea span {
-          color: #898399;
-          font-size: 11px;
-        }
+        .uploadArea span { color: #898399; font-size: 11px; }
         .previewGrid {
           display: grid;
           grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -559,11 +587,7 @@ const sellerEarnings = numericPrice > 0 ? numericPrice * 0.95 : 0;
           background: #080810;
           border: 1px solid #302c43;
         }
-        .previewItem img {
-          width: 100%;
-          height: 100%;
-          object-fit: cover;
-        }
+        .previewItem img { width: 100%; height: 100%; object-fit: cover; }
         .removeImage {
           position: absolute;
           top: 6px;
@@ -619,24 +643,16 @@ const sellerEarnings = numericPrice > 0 ? numericPrice * 0.95 : 0;
           font-size: 14px;
           font-weight: 800;
           cursor: pointer;
-          transition: .2s;
         }
         .submitButton:hover { filter: brightness(1.13); }
-        .submitButton:disabled {
-          opacity: .6;
-          cursor: not-allowed;
-        }
+        .submitButton:disabled { opacity: .6; cursor: not-allowed; }
         .secureText {
           color: #777286;
           text-align: center;
           font-size: 11px;
           margin: 13px 0 0;
         }
-        .sidePanel {
-          display: flex;
-          flex-direction: column;
-          gap: 16px;
-        }
+        .sidePanel { display: flex; flex-direction: column; gap: 16px; }
         .sideCard { padding: 23px; }
         .sideIcon {
           width: 42px;
@@ -648,11 +664,7 @@ const sellerEarnings = numericPrice > 0 ? numericPrice * 0.95 : 0;
           color: #c29bff;
           font-size: 23px;
         }
-        .sideCard h3 {
-          font-size: 19px;
-          line-height: 1.4;
-          margin: 18px 0 9px;
-        }
+        .sideCard h3 { font-size: 19px; line-height: 1.4; margin: 18px 0 9px; }
         .sideCard > p, .helpCard p {
           color: #928ba3;
           font-size: 12px;
@@ -665,18 +677,9 @@ const sellerEarnings = numericPrice > 0 ? numericPrice * 0.95 : 0;
           padding-top: 17px;
           margin-top: 17px;
         }
-        .tip > span {
-          color: #b78aff;
-          font-size: 12px;
-          font-weight: 900;
-        }
+        .tip > span { color: #b78aff; font-size: 12px; font-weight: 900; }
         .tip strong { font-size: 12px; }
-        .tip p {
-          color: #858095;
-          font-size: 11px;
-          margin: 5px 0 0;
-          line-height: 1.5;
-        }
+        .tip p { color: #858095; font-size: 11px; margin: 5px 0 0; line-height: 1.5; }
         .helpCard {
           padding: 22px;
           background: linear-gradient(135deg, #201532, #12111d);
@@ -687,10 +690,7 @@ const sellerEarnings = numericPrice > 0 ? numericPrice * 0.95 : 0;
           font-weight: 900;
           letter-spacing: 2px;
         }
-        .helpCard h3 {
-          margin: 12px 0 5px;
-          font-size: 18px;
-        }
+        .helpCard h3 { margin: 12px 0 5px; font-size: 18px; }
         .helpCard p { margin-bottom: 0; }
         @media (max-width: 800px) {
           .contentGrid { grid-template-columns: 1fr; }
@@ -708,5 +708,6 @@ const sellerEarnings = numericPrice > 0 ? numericPrice * 0.95 : 0;
     </main>
   );
 }
+
 
 
