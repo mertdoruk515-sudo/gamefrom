@@ -46,7 +46,7 @@ export default function LoginPage() {
   async function startMfa() {
     if (!supabase) {
       setMessage('Bağlantı hatası oluştu.');
-      return;
+      return false;
     }
 
     const { data: assurance } =
@@ -199,7 +199,10 @@ export default function LoginPage() {
 
       <header className="topbar">
         <Link href="/" className="logo">
-          GAME<span>FROM</span>
+          <span className="logo-mark">GF</span>
+          <span className="logo-name">
+            Game<span>From</span>
+          </span>
         </Link>
 
         <div className="top-actions">
@@ -213,6 +216,7 @@ export default function LoginPage() {
       <section className="content">
         <div className="intro">
           <div className="eyebrow">OYUN DÜNYASININ YENİ ADRESİ</div>
+
           <h1>
             Türkiye'nin
             <br />
@@ -243,7 +247,13 @@ export default function LoginPage() {
         <div className="login-card">
           <div className="card-heading">
             <div className="card-icon">◆</div>
-            <h2>{mfaRequired ? 'İki Faktörlü Doğrulama' : 'Tekrar Hoş Geldin!'}</h2>
+
+            <h2>
+              {mfaRequired
+                ? 'İki Faktörlü Doğrulama'
+                : 'Tekrar Hoş Geldin!'}
+            </h2>
+
             <p>
               {mfaRequired
                 ? 'Authenticator uygulamanızdaki 6 haneli kodu girin.'
@@ -253,7 +263,8 @@ export default function LoginPage() {
 
           {mfaRequired ? (
             <form onSubmit={handleMfaVerify}>
-              <label>Authenticator Güvenlik Kodu</label>
+              <label>AUTHENTICATOR GÜVENLİK KODU</label>
+
               <input
                 value={mfaCode}
                 onChange={(e) => setMfaCode(e.target.value)}
@@ -270,6 +281,7 @@ export default function LoginPage() {
           ) : (
             <form onSubmit={handleLogin}>
               <label>E-POSTA ADRESİ</label>
+
               <input
                 type="email"
                 placeholder="ornek@mail.com"
@@ -279,6 +291,7 @@ export default function LoginPage() {
               />
 
               <label>ŞİFRE</label>
+
               <input
                 type="password"
                 placeholder="Şifrenizi girin"
@@ -296,12 +309,17 @@ export default function LoginPage() {
                   />
                   Oturumu açık tut
                 </label>
+
                 <Link href="/register">Şifreni mi unuttun?</Link>
               </div>
 
               <label>GÜVENLİK KODU</label>
+
               <div className="captcha-row">
-                <div className="captcha-code">{securityCode || '-----'}</div>
+                <div className="captcha-code">
+                  {securityCode || '-----'}
+                </div>
+
                 <button
                   type="button"
                   className="refresh-button"
@@ -310,6 +328,7 @@ export default function LoginPage() {
                 >
                   ↻
                 </button>
+
                 <input
                   value={enteredCode}
                   onChange={(e) =>
@@ -329,7 +348,9 @@ export default function LoginPage() {
                 {loading ? 'GİRİŞ YAPILIYOR...' : 'GİRİŞ YAP'}
               </button>
 
-              <div className="or"><span>VEYA</span></div>
+              <div className="or">
+                <span>VEYA</span>
+              </div>
 
               <button
                 type="button"
@@ -340,7 +361,8 @@ export default function LoginPage() {
               </button>
 
               <p className="register-text">
-                Henüz hesabın yok mu? <Link href="/register">Hemen kayıt ol</Link>
+                Henüz hesabın yok mu?{' '}
+                <Link href="/register">Hemen kayıt ol</Link>
               </p>
             </form>
           )}
@@ -351,6 +373,7 @@ export default function LoginPage() {
 
       <footer>
         <span>© 2026 GAMEFROM</span>
+
         <div>
           <Link href="/privacy">Gizlilik</Link>
           <Link href="/kvkk">KVKK</Link>
@@ -360,7 +383,9 @@ export default function LoginPage() {
       </footer>
 
       <style jsx>{`
-        * { box-sizing: border-box; }
+        * {
+          box-sizing: border-box;
+        }
 
         .login-page {
           min-height: 100vh;
@@ -374,17 +399,24 @@ export default function LoginPage() {
         .overlay {
           position: absolute;
           inset: 0;
-          background: linear-gradient(90deg, rgba(7,5,15,.96), rgba(7,5,15,.72) 48%, rgba(7,5,15,.88));
+          background: linear-gradient(
+            90deg,
+            rgba(7, 5, 15, 0.96),
+            rgba(7, 5, 15, 0.72) 48%,
+            rgba(7, 5, 15, 0.88)
+          );
         }
 
-        .topbar, .content, footer {
+        .topbar,
+        .content,
+        footer {
           position: relative;
           z-index: 1;
         }
 
         .topbar {
           min-height: 85px;
-          padding: 20px 6%;
+          padding: 15px 6%;
           display: flex;
           align-items: center;
           justify-content: space-between;
@@ -393,14 +425,36 @@ export default function LoginPage() {
         }
 
         .logo {
-          font-size: 27px;
-          font-weight: 900;
-          letter-spacing: 1px;
-          color: white;
+          display: flex;
+          align-items: center;
+          gap: 12px;
           text-decoration: none;
         }
 
-        .logo span { color: #a855f7; }
+        .logo-mark {
+          display: grid;
+          place-items: center;
+          width: 48px;
+          height: 48px;
+          border-radius: 12px;
+          background: linear-gradient(135deg, #eeeeee, #a855f7);
+          color: #10091b;
+          font-size: 23px;
+          font-weight: 1000;
+          font-style: italic;
+          box-shadow: 0 0 22px #9333ea66;
+        }
+
+        .logo-name {
+          color: white;
+          font-size: 27px;
+          font-weight: 900;
+          letter-spacing: -1px;
+        }
+
+        .logo-name span {
+          color: #a855f7;
+        }
 
         .top-actions {
           display: flex;
@@ -418,7 +472,7 @@ export default function LoginPage() {
           text-decoration: none;
           border-radius: 8px;
           font-size: 12px;
-          letter-spacing: .5px;
+          letter-spacing: 0.5px;
         }
 
         .content {
@@ -430,7 +484,9 @@ export default function LoginPage() {
           padding: 55px 8%;
         }
 
-        .intro { max-width: 570px; }
+        .intro {
+          max-width: 570px;
+        }
 
         .eyebrow {
           color: #c084fc;
@@ -448,7 +504,9 @@ export default function LoginPage() {
           letter-spacing: -2px;
         }
 
-        h1 span { color: #b66aff; }
+        h1 span {
+          color: #b66aff;
+        }
 
         .intro > p {
           color: #c6c1d1;
@@ -476,6 +534,7 @@ export default function LoginPage() {
         .trust {
           margin-top: 40px;
           display: flex;
+          flex-wrap: wrap;
           gap: 12px;
           color: #bba7d3;
           font-size: 10px;
@@ -490,12 +549,15 @@ export default function LoginPage() {
           padding: 35px;
           border: 1px solid #ffffff24;
           border-radius: 17px;
-          background: rgba(15, 12, 27, .94);
+          background: rgba(15, 12, 27, 0.94);
           box-shadow: 0 25px 90px #0009;
           backdrop-filter: blur(15px);
         }
 
-        .card-heading { text-align: center; margin-bottom: 28px; }
+        .card-heading {
+          text-align: center;
+          margin-bottom: 28px;
+        }
 
         .card-icon {
           width: 43px;
@@ -509,7 +571,10 @@ export default function LoginPage() {
           font-size: 22px;
         }
 
-        h2 { margin: 0 0 10px; font-size: 24px; }
+        h2 {
+          margin: 0 0 10px;
+          font-size: 24px;
+        }
 
         .card-heading p {
           color: #aaa4b8;
@@ -527,7 +592,8 @@ export default function LoginPage() {
           margin: 18px 0 9px;
         }
 
-        form > input, .captcha-row > input {
+        form > input,
+        .captcha-row > input {
           width: 100%;
           min-width: 0;
           padding: 14px;
@@ -544,7 +610,9 @@ export default function LoginPage() {
           box-shadow: 0 0 0 2px #a855f722;
         }
 
-        input::placeholder { color: #777184; }
+        input::placeholder {
+          color: #777184;
+        }
 
         .remember-row {
           display: flex;
@@ -562,9 +630,14 @@ export default function LoginPage() {
           color: #c9c2d3;
         }
 
-        .remember-label input { accent-color: #a855f7; }
+        .remember-label input {
+          accent-color: #a855f7;
+        }
 
-        a { color: #c084fc; text-decoration: none; }
+        a {
+          color: #c084fc;
+          text-decoration: none;
+        }
 
         .captcha-row {
           display: flex;
@@ -578,7 +651,13 @@ export default function LoginPage() {
           padding: 14px 5px;
           border-radius: 8px;
           text-align: center;
-          background: repeating-linear-gradient(135deg, #38234e, #38234e 8px, #4a2865 8px, #4a2865 16px);
+          background: repeating-linear-gradient(
+            135deg,
+            #38234e,
+            #38234e 8px,
+            #4a2865 8px,
+            #4a2865 16px
+          );
           color: white;
           font-size: 18px;
           font-weight: 900;
@@ -612,7 +691,10 @@ export default function LoginPage() {
           cursor: pointer;
         }
 
-        .login-button:disabled { opacity: .6; cursor: wait; }
+        .login-button:disabled {
+          opacity: 0.6;
+          cursor: wait;
+        }
 
         .or {
           display: flex;
@@ -623,7 +705,8 @@ export default function LoginPage() {
           margin: 20px 0;
         }
 
-        .or:before, .or:after {
+        .or:before,
+        .or:after {
           content: '';
           flex: 1;
           height: 1px;
@@ -677,24 +760,73 @@ export default function LoginPage() {
           font-size: 10px;
         }
 
-        footer div { display: flex; flex-wrap: wrap; gap: 18px; }
-        footer a { color: #aaa4b8; }
+        footer div {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 18px;
+        }
+
+        footer a {
+          color: #aaa4b8;
+        }
 
         @media (max-width: 900px) {
-          .content { flex-direction: column; align-items: stretch; padding: 45px 6%; }
-          .intro { max-width: 650px; }
-          .login-card { max-width: 520px; margin: 0 auto; }
-          .top-actions > span { display: none; }
+          .content {
+            flex-direction: column;
+            align-items: stretch;
+            padding: 45px 6%;
+          }
+
+          .intro {
+            max-width: 650px;
+          }
+
+          .login-card {
+            max-width: 520px;
+            margin: 0 auto;
+          }
+
+          .top-actions > span {
+            display: none;
+          }
         }
 
         @media (max-width: 520px) {
-          .topbar { padding: 17px 5%; }
-          .logo { font-size: 22px; }
-          .top-register { padding: 12px; font-size: 10px; }
-          .content { padding: 35px 5%; gap: 35px; }
-          .login-card { padding: 25px 20px; }
-          footer { flex-direction: column; }
-          h1 { font-size: 43px; }
+          .topbar {
+            padding: 17px 5%;
+          }
+
+          .logo-mark {
+            width: 40px;
+            height: 40px;
+            font-size: 19px;
+          }
+
+          .logo-name {
+            font-size: 22px;
+          }
+
+          .top-register {
+            padding: 12px;
+            font-size: 10px;
+          }
+
+          .content {
+            padding: 35px 5%;
+            gap: 35px;
+          }
+
+          .login-card {
+            padding: 25px 20px;
+          }
+
+          footer {
+            flex-direction: column;
+          }
+
+          h1 {
+            font-size: 43px;
+          }
         }
       `}</style>
     </main>
