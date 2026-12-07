@@ -1,6 +1,7 @@
 
 
 
+
 'use client';
 
 import { useState } from 'react';
@@ -38,119 +39,141 @@ export default function LoginPage() {
     setLoading(false);
 
     if (error) {
-      setMessage('Giriş başarısız: ' + error.message);
+      setMessage(error.message);
       return;
     }
 
     window.location.href = '/';
   }
 
+  async function socialLogin(provider: 'google' | 'discord') {
+    if (!supabase) {
+      setMessage('Supabase bağlantısı bulunamadı.');
+      return;
+    }
+
+    setMessage('');
+    window.localStorage.setItem(
+      'gamefrom-remember-session',
+      rememberMe ? 'true' : 'false'
+    );
+
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider,
+      options: {
+        redirectTo: `${window.location.origin}/`,
+      },
+    });
+
+    if (error) setMessage(error.message);
+  }
+
   return (
-    <main className="authPage">
-      <div className="authTop">
-        <Link href="/" className="brand">
-          <span className="brandIcon">G</span>
+    <main className="loginPage">
+      <header className="topBar">
+        <Link href="/" className="logo">
+          <span className="logoMark">G</span>
           GAME<span>FROM</span>
         </Link>
-        <div>
-          Hesabın yok mu? <Link href="/register">Kayıt Ol ↗</Link>
-        </div>
-      </div>
+        <div>Hesabın yok mu? <Link href="/register">Kayıt Ol ↗</Link></div>
+      </header>
 
-      <div className="authLayout">
-        <form className="authCard" onSubmit={handleLogin}>
-          <div className="mobileBrand">GAMEFROM</div>
-          <div className="welcomeIcon">👋</div>
-          <h1>Tekrar Hoş Geldin!</h1>
-          <p className="formSubtitle">
-            Hesabına giriş yaparak devam et.
-          </p>
+      <div className="mainLayout">
+        <section className="loginCard">
+          <h1>Tekrar Hoş Geldin! 👋</h1>
+          <p className="subtitle">Hesabına giriş yaparak devam et.</p>
 
-          <label>E-posta adresin</label>
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="ornek@mail.com"
-            autoComplete="email"
-            required
-          />
+          <form onSubmit={handleLogin}>
+            <label>E-posta adresin</label>
+            <input
+              type="email"
+              value={email}
+              onChange={e => setEmail(e.target.value)}
+              placeholder="E-posta adresin"
+              autoComplete="email"
+              required
+            />
 
-          <label>Şifren</label>
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Şifreni gir"
-            autoComplete="current-password"
-            required
-          />
+            <label>Şifren</label>
+            <input
+              type="password"
+              value={password}
+              onChange={e => setPassword(e.target.value)}
+              placeholder="Şifren"
+              autoComplete="current-password"
+              required
+            />
 
-          <div className="rememberRow">
-            <label className="rememberLabel">
-              <input
-                type="checkbox"
-                checked={rememberMe}
-                onChange={(e) => setRememberMe(e.target.checked)}
-              />
-              Beni hatırla
-            </label>
-            <span className="rememberHint">Güvenli giriş</span>
+            <div className="remember">
+              <label className="rememberCheck">
+                <input
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={e => setRememberMe(e.target.checked)}
+                />
+                Beni hatırla
+              </label>
+              <span>Güvenli giriş</span>
+            </div>
+
+            <button className="mainButton" type="submit" disabled={loading}>
+              {loading ? 'Giriş yapılıyor...' : '↪　Giriş Yap'}
+            </button>
+          </form>
+
+          {message && <p className="error">{message}</p>}
+
+          <div className="orLine"><span>veya</span></div>
+
+          <div className="socialButtons">
+            <button type="button" onClick={() => socialLogin('google')}>
+              <b className="googleIcon">G</b>
+              Google ile giriş
+            </button>
+            <button type="button" onClick={() => socialLogin('discord')}>
+              <b className="discordIcon">◈</b>
+              Discord ile giriş
+            </button>
+            <button type="button" disabled title="Steam entegrasyonu henüz kurulmadı">
+              <b>♨</b>
+              Steam ile giriş · Yakında
+            </button>
           </div>
 
-          <button type="submit" disabled={loading}>
-            {loading ? 'Giriş yapılıyor...' : 'Giriş Yap →'}
-          </button>
-
-          {message && <p className="errorMessage">{message}</p>}
-
-          <div className="switchText">
+          <div className="mobileRegister">
             Hesabın yok mu? <Link href="/register">Kayıt Ol ↗</Link>
           </div>
-        </form>
+        </section>
 
-        <section className="heroPanel">
-          <div className="heroBadge">🎮 GAMING MARKETPLACE</div>
+        <section className="hero">
+          <div className="heroBadge">🎮　GAMING MARKETPLACE</div>
 
           <h2>
             Oyun dünyasında
             <span> yeni bir seviye.</span>
           </h2>
 
-          <p className="heroDescription">
+          <p>
             Oyun hesapları, oyun paraları ve özel item'lar
             tek bir pazaryerinde.
           </p>
 
-          <div className="controllerArea">
-            <div className="controllerGlow"></div>
-            <div className="controller">🎮</div>
-            <div className="floatingSymbol symbolOne">✦</div>
-            <div className="floatingSymbol symbolTwo">◇</div>
-            <div className="floatingSymbol symbolThree">＋</div>
+          <div className="heroImage">
+            <img
+              src="/gamefrom-login-hero.png"
+              alt="GameFrom neon mor ışıklı oyun kolu"
+            />
           </div>
 
-          <div className="featureGrid">
-            <div>
-              <span>♢</span>
-              <strong>Güvenli alışveriş</strong>
-              <small>Güven odaklı deneyim</small>
-            </div>
-            <div>
-              <span>🎮</span>
-              <strong>Oyuncular için</strong>
-              <small>Oyun tutkunlarına özel</small>
-            </div>
-            <div>
-              <span>▣</span>
-              <strong>Kolay ilan</strong>
-              <small>Ürünlerini sergile</small>
-            </div>
+          <div className="features">
+            <div><span>♢</span><b>Güvenli</b><small>alışveriş deneyimi</small></div>
+            <div><span>🎮</span><b>Oyuncular için</b><small>tasarlandı</small></div>
+            <div><span>▣</span><b>Kolay ilan</b><small>oluşturma</small></div>
           </div>
         </section>
       </div>
 
-      <footer className="authFooter">
+      <footer className="footer">
         <p>© 2026 GAMEFROM — Oyun dünyasının pazaryeri.</p>
         <nav>
           <Link href="/privacy">Gizlilik Politikası</Link>
@@ -161,169 +184,221 @@ export default function LoginPage() {
       </footer>
 
       <style jsx>{`
-        .authPage {
+        .loginPage {
           min-height: 100vh;
-          background: #080710;
-          color: #fff;
-          padding: 25px 5%;
+          box-sizing: border-box;
+          padding: 25px 4%;
+          background: #080610;
+          color: white;
           font-family: Arial, sans-serif;
         }
-        .authTop {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          max-width: 1450px;
+        .topBar {
+          max-width: 1500px;
           margin: 0 auto 45px;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
           font-size: 14px;
         }
-        .brand {
+        .logo {
           color: white;
-          font-size: 25px;
+          font-size: 27px;
           font-weight: 900;
           text-decoration: none;
         }
-        .brand span:last-child { color: #a855f7; }
-        .brandIcon {
+        .logo > span:last-child { color: #a34cff; }
+        .logoMark {
           display: inline-grid;
           place-items: center;
-          width: 36px;
-          height: 36px;
-          margin-right: 10px;
+          width: 38px;
+          height: 38px;
+          background: #7628e8;
           border-radius: 10px;
-          background: #7025dc;
-          color: white !important;
+          margin-right: 9px;
         }
         a { color: #b66aff; text-decoration: none; }
-        .authLayout {
-          max-width: 1450px;
+        .mainLayout {
+          max-width: 1500px;
           margin: auto;
           display: grid;
-          grid-template-columns: minmax(340px, 0.85fr) minmax(400px, 1.15fr);
-          gap: 7%;
+          grid-template-columns: minmax(390px, 0.8fr) minmax(450px, 1.2fr);
+          gap: 5%;
           align-items: center;
         }
-        .authCard {
-          background: linear-gradient(145deg, #15111f, #0e0b17);
-          border: 1px solid #453064;
+        .loginCard {
+          padding: 40px;
+          background: linear-gradient(145deg, #100d19, #100b1a);
+          border: 1px solid #493365;
           border-radius: 22px;
-          padding: 42px;
-          box-shadow: 0 0 50px #701bd51a;
+          box-shadow: 0 0 45px #7124c51a;
         }
-        .mobileBrand { display: none; }
-        .welcomeIcon { font-size: 30px; margin-bottom: 12px; }
-        h1 { font-size: 32px; margin: 0 0 10px; }
-        .formSubtitle { color: #aaa4b8; margin-bottom: 32px; }
-        .authCard > label {
+        .loginCard h1 { font-size: 31px; margin: 0 0 10px; }
+        .subtitle { color: #aaa3b7; margin: 0 0 35px; }
+        .loginCard form > label {
           display: block;
           margin: 20px 0 9px;
           font-size: 14px;
-          color: #ded8e9;
         }
-        .authCard > input {
+        .loginCard form > input {
           width: 100%;
           box-sizing: border-box;
           padding: 16px;
-          border-radius: 11px;
           border: 1px solid #393047;
-          background: #100d19;
+          border-radius: 11px;
+          background: #0c0a14;
           color: white;
           outline: none;
-          font-size: 15px;
         }
-        .authCard > input:focus { border-color: #a855f7; }
-        .rememberRow {
+        .loginCard form > input:focus { border-color: #a34cff; }
+        .remember {
           display: flex;
           justify-content: space-between;
           align-items: center;
           margin: 20px 0 25px;
+          color: #aaa3b7;
           font-size: 13px;
         }
-        .rememberLabel { display: flex; align-items: center; gap: 9px; cursor: pointer; }
-        .rememberLabel input { accent-color: #8b35ed; width: 17px; height: 17px; }
-        .rememberHint { color: #8e879b; }
-        .authCard button {
+        .rememberCheck { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+        .rememberCheck input { accent-color: #922cff; width: 17px; height: 17px; }
+        .mainButton {
           width: 100%;
           padding: 17px;
           border: 0;
           border-radius: 11px;
+          background: linear-gradient(100deg, #9233f5, #5720df);
           color: white;
           font-size: 16px;
           font-weight: bold;
           cursor: pointer;
-          background: linear-gradient(100deg, #852cf2, #5520dc);
         }
-        .authCard button:disabled { opacity: .6; cursor: wait; }
-        .errorMessage { color: #ff7777; font-size: 13px; }
-        .switchText { text-align: center; margin-top: 25px; font-size: 14px; color: #bcb5c9; }
-        .heroPanel { position: relative; padding: 35px 10px; overflow: hidden; }
+        .mainButton:disabled { opacity: .6; }
+        .error { color: #ff7777; font-size: 13px; }
+        .orLine {
+          display: flex;
+          align-items: center;
+          gap: 14px;
+          color: #aaa3b7;
+          margin: 24px 0;
+          font-size: 13px;
+        }
+        .orLine:before, .orLine:after {
+          content: '';
+          flex: 1;
+          height: 1px;
+          background: #393047;
+        }
+        .socialButtons { display: grid; gap: 10px; }
+        .socialButtons button {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 12px;
+          padding: 13px;
+          border: 1px solid #393047;
+          border-radius: 10px;
+          background: #100d19;
+          color: white;
+          cursor: pointer;
+        }
+        .socialButtons button:hover { border-color: #9b4cf2; }
+        .socialButtons button:disabled { opacity: .45; cursor: not-allowed; }
+        .googleIcon { color: #4285f4; font-size: 20px; }
+        .discordIcon { color: #7289da; font-size: 20px; }
+        .mobileRegister { display: none; }
+        .hero { position: relative; min-width: 0; }
         .heroBadge {
           display: inline-block;
           padding: 12px 19px;
-          border: 1px solid #6933a0;
-          background: #251438;
+          border: 1px solid #60318e;
           border-radius: 30px;
+          background: #20132e;
           color: #d9b8ff;
           font-size: 12px;
-          letter-spacing: 2px;
+          letter-spacing: 1px;
         }
-        .heroPanel h2 { font-size: clamp(38px, 4.5vw, 65px); line-height: 1.08; margin: 30px 0 18px; }
-        .heroPanel h2 span { display: block; color: #a855f7; }
-        .heroDescription { max-width: 470px; color: #bcb5c9; font-size: 18px; line-height: 1.6; }
-        .controllerArea {
+        .hero h2 {
+          font-size: clamp(38px, 4.5vw, 65px);
+          line-height: 1.08;
+          margin: 30px 0 18px;
+        }
+        .hero h2 span { display: block; color: #a34cff; }
+        .hero > p {
+          max-width: 480px;
+          color: #bcb5c9;
+          font-size: 18px;
+          line-height: 1.6;
+        }
+        .heroImage {
+          width: 100%;
+          height: 330px;
+          margin: 5px 0;
+          overflow: hidden;
           position: relative;
-          height: 230px;
+        }
+        .heroImage img {
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+          object-position: 65% center;
+          mix-blend-mode: screen;
+          -webkit-mask-image: linear-gradient(to right, transparent 0%, black 18%, black 100%);
+          mask-image: linear-gradient(to right, transparent 0%, black 18%, black 100%);
+        }
+        .features {
           display: grid;
-          place-items: center;
+          grid-template-columns: repeat(3, 1fr);
+          margin-top: 8px;
         }
-        .controllerGlow {
-          position: absolute;
-          width: 250px;
-          height: 160px;
-          border-radius: 50%;
-          background: #7b22ed;
-          filter: blur(85px);
-          opacity: .55;
-        }
-        .controller {
-          position: relative;
-          font-size: 150px;
-          filter: drop-shadow(0 0 25px #922cff);
-          transform: rotate(-12deg);
-        }
-        .floatingSymbol { position: absolute; color: #b66aff; font-size: 36px; }
-        .symbolOne { top: 20px; left: 20%; }
-        .symbolTwo { top: 30px; right: 20%; }
-        .symbolThree { bottom: 20px; right: 12%; }
-        .featureGrid { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 15px; }
-        .featureGrid div { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 10px; border-right: 1px solid #352742; }
-        .featureGrid div:last-child { border: 0; }
-        .featureGrid span { font-size: 27px; color: #b66aff; }
-        .featureGrid strong { font-size: 13px; }
-        .featureGrid small { color: #9b93a7; font-size: 11px; }
-        .authFooter {
-          max-width: 1450px;
-          margin: 55px auto 0;
-          padding: 22px 0;
-          border-top: 1px solid #292232;
-          color: #888;
+        .features div {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 7px;
           text-align: center;
+          padding: 10px;
+          border-right: 1px solid #382743;
+        }
+        .features div:last-child { border: 0; }
+        .features span { color: #b66aff; font-size: 27px; }
+        .features b { font-size: 13px; }
+        .features small { color: #9b93a7; font-size: 11px; }
+        .footer {
+          max-width: 1500px;
+          margin: 45px auto 0;
+          padding-top: 20px;
+          border-top: 1px solid #292232;
+          text-align: center;
+          color: #888;
           font-size: 12px;
         }
-        .authFooter nav { display: flex; justify-content: center; flex-wrap: wrap; gap: 22px; margin-top: 15px; }
-        .authFooter a { color: #aaa0ba; }
-        @media (max-width: 850px) {
-          .authPage { padding: 20px; }
-          .authTop { margin-bottom: 25px; }
-          .authLayout { grid-template-columns: 1fr; gap: 25px; max-width: 520px; }
-          .authCard { padding: 28px 22px; }
-          .heroPanel { padding: 25px 5px; }
-          .heroPanel h2 { font-size: 42px; }
-          .controllerArea { height: 170px; }
-          .controller { font-size: 115px; }
-          .authFooter { margin-top: 30px; }
+        .footer nav {
+          display: flex;
+          justify-content: center;
+          flex-wrap: wrap;
+          gap: 22px;
+          margin-top: 15px;
+        }
+        .footer a { color: #aaa0ba; }
+        @media (max-width: 900px) {
+          .loginPage { padding: 20px; }
+          .topBar { margin-bottom: 25px; }
+          .mainLayout { grid-template-columns: 1fr; max-width: 540px; gap: 30px; }
+          .loginCard { padding: 28px 22px; }
+          .hero { padding: 10px 0; }
+          .hero h2 { font-size: 42px; }
+          .heroImage { height: 230px; }
+          .footer { margin-top: 25px; }
+        }
+        @media (max-width: 480px) {
+          .topBar { font-size: 12px; }
+          .logo { font-size: 20px; }
+          .loginCard h1 { font-size: 25px; }
+          .features b { font-size: 11px; }
         }
       `}</style>
     </main>
   );
+}
+
 }
 
