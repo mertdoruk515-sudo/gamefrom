@@ -1,14 +1,50 @@
 
 
+
 import { createClient } from '@supabase/supabase-js';
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
-const rememberSession =
-  typeof window !== 'undefined'
-    ? window.localStorage.getItem('gamefrom-remember-session') !== 'false'
-    : true;
+const authStorage = {
+  getItem(key: string) {
+    if (typeof window === 'undefined') return null;
+
+    const remember =
+      window.localStorage.getItem('gamefrom-remember-session') !== 'false';
+
+    const storage = remember
+      ? window.localStorage
+      : window.sessionStorage;
+
+    return storage.getItem(key);
+  },
+
+  setItem(key: string, value: string) {
+    if (typeof window === 'undefined') return;
+
+    const remember =
+      window.localStorage.getItem('gamefrom-remember-session') !== 'false';
+
+    const storage = remember
+      ? window.localStorage
+      : window.sessionStorage;
+
+    const otherStorage = remember
+      ? window.sessionStorage
+      : window.localStorage;
+
+    storage.setItem(key, value);
+    otherStorage.removeItem(key);
+  },
+
+  removeItem(key: string) {
+    if (typeof window === 'undefined') return;
+
+    window.localStorage.removeItem(key);
+    window.sessionStorage.removeItem(key);
+  },
+};
 
 export const supabase =
   url && key
@@ -17,10 +53,7 @@ export const supabase =
           persistSession: true,
           autoRefreshToken: true,
           detectSessionInUrl: true,
-          storage:
-            typeof window !== 'undefined' && !rememberSession
-              ? window.sessionStorage
-              : window.localStorage,
+          storage: authStorage,
         },
       })
     : null;
