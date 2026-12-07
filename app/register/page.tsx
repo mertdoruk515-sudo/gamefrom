@@ -12,11 +12,11 @@ export default function RegisterPage() {
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
 
-  async function handleRegister(e: React.FormEvent) {
+  async function handleRegister(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
     if (!supabase) {
-      setMessage('Bağlantı ayarları bulunamadı.');
+      setMessage('Supabase bağlantısı bulunamadı.');
       return;
     }
 
@@ -43,7 +43,9 @@ export default function RegisterPage() {
     if (data.session) {
       window.location.href = '/';
     } else {
-      setMessage('Kayıt başarılı! E-posta adresine gelen doğrulama bağlantısına tıkla.');
+      setMessage(
+        'Kayıt başarılı! E-posta adresine gelen doğrulama bağlantısına tıkla.'
+      );
     }
   }
 
@@ -56,6 +58,7 @@ export default function RegisterPage() {
 
         <label>Kullanıcı adı</label>
         <input
+          type="text"
           value={username}
           onChange={(e) => setUsername(e.target.value)}
           placeholder="Kullanıcı adın"
@@ -94,3 +97,5 @@ export default function RegisterPage() {
     </main>
   );
 }
+
+
