@@ -35,7 +35,9 @@ export default function SellPage() {
   useEffect(() => {
     const urls = images.map((file) => URL.createObjectURL(file));
     setPreviews(urls);
-
+const numericPrice = Number(price);
+const commission = numericPrice > 0 ? numericPrice * 0.05 : 0;
+const sellerEarnings = numericPrice > 0 ? numericPrice * 0.95 : 0;
     return () => urls.forEach((url) => URL.revokeObjectURL(url));
   }, [images]);
 
