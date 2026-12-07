@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState } from 'react';
@@ -75,10 +76,9 @@ export default function LoginPage() {
           GAME<span className="logoPurple">FROM</span>
         </Link>
 
-        <div className="topRegister">
-          Hesabın yok mu?
-          <Link href="/register">Ücretsiz Kayıt Ol ↗</Link>
-        </div>
+        <Link href="/register" className="topRegister">
+          ÜCRETSİZ KAYIT OL <span>↗</span>
+        </Link>
       </header>
 
       <div className="content">
@@ -89,44 +89,47 @@ export default function LoginPage() {
           </div>
 
           <h1>
-            Oyun dünyasında
+            Türkiye'nin
             <br />
-            <span>yeni bir seviye.</span>
+            <span>Oyun Pazaryeri.</span>
           </h1>
 
           <p className="heroText">
-            Oyun hesapları, oyun paraları, özel skinler ve çok daha fazlası.
-            Oyuncuların buluştuğu yeni nesil pazaryerinde yerini al.
+            GameFrom ile oyun dünyasının kapılarını arala.
+            Oyun hesaplarını keşfet, oyun paralarını bul,
+            özel skin ve item ilanlarını incele.
+            Oyuncuların buluştuğu yeni nesil pazaryerine katıl.
           </p>
 
           <div className="features">
             <div className="feature">
               <span className="featureIcon">✦</span>
               <div>
-                <strong>Oyun odaklı</strong>
-                <small>Oyuncular için tasarlandı</small>
+                <strong>Oyun Hesapları</strong>
+                <small>Farklı oyunlardan ilanlar</small>
               </div>
             </div>
 
             <div className="feature">
               <span className="featureIcon">◈</span>
               <div>
-                <strong>Kolay ilan oluşturma</strong>
-                <small>Ürünlerini kolayca listele</small>
+                <strong>Oyun Paraları</strong>
+                <small>Oyun içi para ilanları</small>
               </div>
             </div>
 
             <div className="feature">
-              <span className="featureIcon">✓</span>
+              <span className="featureIcon">◆</span>
               <div>
-                <strong>Güvenli deneyim hedefi</strong>
-                <small>Kontrollü ve şeffaf alışveriş</small>
+                <strong>Skin ve Item'lar</strong>
+                <small>Özel oyun eşyalarını keşfet</small>
               </div>
             </div>
           </div>
 
           <div className="heroBottom">
-            GAMEFROM — OYUNUN YENİ PAZARYERİ
+            <span>GAMEFROM</span>
+            <span>OYUNCULARIN YENİ BULUŞMA NOKTASI</span>
           </div>
         </section>
 
@@ -210,7 +213,7 @@ export default function LoginPage() {
       </div>
 
       <footer className="footer">
-        <span>© 2026 GAMEFROM</span>
+        <span>© 2026 GAMEFROM — TÜM HAKLARI SAKLIDIR.</span>
         <nav>
           <Link href="/privacy">Gizlilik</Link>
           <Link href="/kvkk">KVKK</Link>
@@ -241,24 +244,26 @@ export default function LoginPage() {
           background-image: url('/gamefrom-login-hero.png');
           background-size: cover;
           background-position: center;
-          transform: scale(1.03);
+          transform: scale(1.02);
         }
 
         .overlay {
           position: absolute;
           inset: 0;
           background:
-            linear-gradient(90deg, rgba(7, 5, 18, .96) 0%, rgba(8, 5, 20, .82) 43%, rgba(8, 5, 20, .48) 100%),
-            linear-gradient(0deg, rgba(5, 4, 12, .9), transparent 40%);
+            linear-gradient(90deg, rgba(7,5,18,.96) 0%, rgba(8,5,20,.83) 43%, rgba(8,5,20,.48) 100%),
+            linear-gradient(0deg, rgba(5,4,12,.85), transparent 45%);
         }
 
-        .topBar, .content, .footer {
+        .topBar,
+        .content,
+        .footer {
           position: relative;
           z-index: 2;
         }
 
         .topBar {
-          height: 90px;
+          min-height: 90px;
           padding: 0 7%;
           display: flex;
           align-items: center;
@@ -269,7 +274,7 @@ export default function LoginPage() {
         .logo {
           color: white;
           text-decoration: none;
-          font-size: 23px;
+          font-size: 24px;
           font-weight: 900;
           letter-spacing: 2px;
           display: flex;
@@ -277,9 +282,10 @@ export default function LoginPage() {
           gap: 9px;
         }
 
-        .logoIcon, .cardIcon {
-          width: 37px;
-          height: 37px;
+        .logoIcon,
+        .cardIcon {
+          width: 38px;
+          height: 38px;
           border-radius: 11px;
           display: grid;
           place-items: center;
@@ -294,31 +300,46 @@ export default function LoginPage() {
         }
 
         .topRegister {
-          color: #c4bfd0;
-          font-size: 13px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 13px;
+          padding: 15px 25px;
+          border-radius: 10px;
+          color: white;
+          text-decoration: none;
+          font-size: 12px;
+          font-weight: 900;
+          letter-spacing: 1px;
+          background: linear-gradient(110deg, #9333ea, #6d28d9);
+          box-shadow: 0 7px 28px rgba(147,51,234,.35);
+          transition: .2s;
         }
 
-        .topRegister a {
-          color: white;
-          margin-left: 13px;
-          font-weight: 800;
-          text-decoration: none;
+        .topRegister:hover {
+          transform: translateY(-2px);
+          box-shadow: 0 10px 35px rgba(147,51,234,.5);
+        }
+
+        .topRegister span {
+          font-size: 17px;
         }
 
         .content {
           flex: 1;
           width: 100%;
-          max-width: 1450px;
+          max-width: 1500px;
           margin: auto;
-          padding: 55px 7%;
+          padding: 75px 7%;
           display: grid;
-          grid-template-columns: 1fr 430px;
+          grid-template-columns: minmax(0, 1fr) 430px;
           align-items: center;
-          gap: 70px;
+          gap: 100px;
         }
 
         .hero {
-          max-width: 650px;
+          max-width: 680px;
+          padding: 15px 0;
         }
 
         .eyebrow {
@@ -329,7 +350,7 @@ export default function LoginPage() {
           background: rgba(126,34,206,.16);
           color: #d8b4fe;
           border-radius: 30px;
-          padding: 11px 17px;
+          padding: 12px 19px;
           font-size: 11px;
           font-weight: 800;
           letter-spacing: 2px;
@@ -344,10 +365,10 @@ export default function LoginPage() {
         }
 
         h1 {
-          font-size: clamp(43px, 5.5vw, 76px);
-          line-height: 1.08;
+          font-size: clamp(48px, 5.3vw, 78px);
+          line-height: 1.12;
           letter-spacing: -3px;
-          margin: 30px 0 20px;
+          margin: 38px 0 25px;
           font-weight: 900;
         }
 
@@ -357,63 +378,73 @@ export default function LoginPage() {
         }
 
         .heroText {
-          max-width: 540px;
-          color: #c5bfd2;
+          max-width: 590px;
+          color: #d0c9da;
           font-size: 17px;
-          line-height: 1.9;
+          line-height: 2;
+          margin: 0;
         }
 
         .features {
           display: flex;
           flex-wrap: wrap;
-          gap: 25px;
-          margin-top: 42px;
+          gap: 30px;
+          margin-top: 55px;
         }
 
         .feature {
           display: flex;
           align-items: center;
-          gap: 12px;
+          gap: 13px;
         }
 
         .featureIcon {
-          width: 40px;
-          height: 40px;
+          width: 46px;
+          height: 46px;
           display: grid;
           place-items: center;
           border: 1px solid rgba(192,132,252,.3);
-          border-radius: 12px;
+          border-radius: 13px;
           background: rgba(147,51,234,.15);
           color: #d8b4fe;
-          font-size: 19px;
+          font-size: 20px;
         }
 
-        .feature strong, .feature small {
+        .feature strong,
+        .feature small {
           display: block;
         }
 
         .feature strong {
-          font-size: 12px;
+          font-size: 13px;
         }
 
         .feature small {
-          margin-top: 5px;
+          margin-top: 7px;
           color: #aaa2b9;
-          font-size: 10px;
+          font-size: 11px;
         }
 
         .heroBottom {
-          margin-top: 75px;
-          color: #8d829f;
+          display: flex;
+          flex-wrap: wrap;
+          gap: 20px;
+          margin-top: 85px;
+          color: #9589a6;
           font-size: 10px;
-          letter-spacing: 3px;
+          letter-spacing: 2px;
+        }
+
+        .heroBottom span:first-child {
+          color: #c084fc;
+          font-weight: 900;
         }
 
         .loginCard {
           width: 100%;
-          padding: 35px;
+          padding: 36px;
           border-radius: 23px;
-          background: rgba(15, 12, 28, .88);
+          background: rgba(15,12,28,.91);
           border: 1px solid rgba(255,255,255,.13);
           box-shadow: 0 25px 90px rgba(0,0,0,.48);
           backdrop-filter: blur(22px);
@@ -427,45 +458,47 @@ export default function LoginPage() {
           font-size: 10px;
           font-weight: 800;
           letter-spacing: 2px;
-          margin-bottom: 27px;
+          margin-bottom: 30px;
         }
 
         .cardIcon {
-          width: 32px;
-          height: 32px;
+          width: 34px;
+          height: 34px;
           border-radius: 9px;
         }
 
         h2 {
-          font-size: 29px;
-          margin: 0 0 9px;
+          font-size: 30px;
+          margin: 0 0 10px;
           letter-spacing: -.8px;
         }
 
         .subtitle {
           color: #aaa3b8;
           font-size: 13px;
-          margin: 0 0 28px;
+          margin: 0 0 30px;
+          line-height: 1.7;
         }
 
-        form > label, .passwordLabel label {
+        form > label,
+        .passwordLabel label {
           display: block;
           font-size: 12px;
           font-weight: 700;
-          margin-bottom: 9px;
+          margin-bottom: 10px;
           color: #e7e1ef;
         }
 
         form > input {
           width: 100%;
-          height: 49px;
+          height: 51px;
           border: 1px solid rgba(255,255,255,.12);
           border-radius: 10px;
           background: rgba(255,255,255,.055);
-          padding: 0 14px;
+          padding: 0 15px;
           color: white;
           outline: none;
-          margin-bottom: 21px;
+          margin-bottom: 24px;
           font-size: 13px;
         }
 
@@ -491,7 +524,7 @@ export default function LoginPage() {
           gap: 9px;
           color: #c5bfd2;
           font-size: 12px;
-          margin: 0 0 22px;
+          margin: 0 0 24px;
           cursor: pointer;
         }
 
@@ -503,7 +536,7 @@ export default function LoginPage() {
 
         .loginButton {
           width: 100%;
-          height: 51px;
+          height: 53px;
           border: none;
           border-radius: 10px;
           color: white;
@@ -529,22 +562,24 @@ export default function LoginPage() {
           display: flex;
           align-items: center;
           gap: 12px;
-          margin: 24px 0;
+          margin: 27px 0;
           color: #82798f;
           font-size: 9px;
           letter-spacing: 1.5px;
         }
 
-        .separator:before, .separator:after {
+        .separator:before,
+        .separator:after {
           content: '';
           flex: 1;
           height: 1px;
           background: rgba(255,255,255,.12);
         }
 
-        .googleButton, .steamButton {
+        .googleButton,
+        .steamButton {
           width: 100%;
-          height: 47px;
+          height: 49px;
           border-radius: 10px;
           display: flex;
           align-items: center;
@@ -562,13 +597,13 @@ export default function LoginPage() {
         }
 
         .googleG {
-          font-size: 18px;
+          font-size: 19px;
           font-weight: 900;
           color: #4285f4;
         }
 
         .steamButton {
-          margin-top: 11px;
+          margin-top: 12px;
           color: #b9b2c5;
           background: rgba(255,255,255,.045);
           border: 1px solid rgba(255,255,255,.12);
@@ -584,7 +619,7 @@ export default function LoginPage() {
           text-align: center;
           color: #aaa3b8;
           font-size: 12px;
-          margin-top: 25px;
+          margin-top: 27px;
         }
 
         .registerBottom a {
@@ -596,8 +631,8 @@ export default function LoginPage() {
 
         .securityNote {
           border-top: 1px solid rgba(255,255,255,.09);
-          padding-top: 18px;
-          margin-top: 23px;
+          padding-top: 19px;
+          margin-top: 24px;
           text-align: center;
           color: #898197;
           font-size: 10px;
@@ -609,8 +644,8 @@ export default function LoginPage() {
         }
 
         .footer {
-          min-height: 65px;
-          padding: 15px 7%;
+          min-height: 68px;
+          padding: 16px 7%;
           border-top: 1px solid rgba(255,255,255,.08);
           display: flex;
           align-items: center;
@@ -621,7 +656,7 @@ export default function LoginPage() {
 
         .footer nav {
           display: flex;
-          gap: 20px;
+          gap: 23px;
           flex-wrap: wrap;
         }
 
@@ -630,38 +665,39 @@ export default function LoginPage() {
           text-decoration: none;
         }
 
-        @media (max-width: 950px) {
+        @media (max-width: 1050px) {
           .content {
-            grid-template-columns: 1fr 390px;
-            gap: 30px;
-            padding-left: 4%;
-            padding-right: 4%;
+            grid-template-columns: minmax(0, 1fr) 400px;
+            gap: 45px;
+            padding-left: 5%;
+            padding-right: 5%;
           }
 
           .features {
-            gap: 15px;
+            gap: 20px;
           }
         }
 
         @media (max-width: 760px) {
           .topBar {
             padding: 0 20px;
-            height: 70px;
+            min-height: 75px;
+          }
+
+          .logo {
+            font-size: 19px;
           }
 
           .topRegister {
-            font-size: 11px;
-          }
-
-          .topRegister a {
-            margin-left: 5px;
+            padding: 12px 14px;
+            font-size: 9px;
           }
 
           .content {
             display: flex;
             flex-direction: column;
-            padding: 45px 20px;
-            gap: 35px;
+            padding: 55px 20px;
+            gap: 45px;
           }
 
           .hero {
@@ -669,20 +705,24 @@ export default function LoginPage() {
           }
 
           h1 {
-            font-size: 43px;
+            font-size: 47px;
             letter-spacing: -2px;
+            margin-top: 30px;
           }
 
           .heroText {
             font-size: 14px;
+            line-height: 1.8;
           }
 
           .features {
             justify-content: center;
+            gap: 20px;
           }
 
           .heroBottom {
-            margin-top: 30px;
+            justify-content: center;
+            margin-top: 35px;
           }
 
           .loginCard {
@@ -692,12 +732,13 @@ export default function LoginPage() {
 
           .footer {
             flex-direction: column;
-            gap: 15px;
+            gap: 17px;
             text-align: center;
           }
 
           .footer nav {
             justify-content: center;
+            gap: 15px;
           }
         }
       `}</style>
