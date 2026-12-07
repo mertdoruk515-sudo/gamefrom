@@ -225,6 +225,17 @@ const sellerEarnings = numericPrice > 0 ? numericPrice * 0.95 : 0;
             </div>
 
             <div className="twoColumns">
+              <div className="commissionBox">
+  <div>
+    <span>GameFrom komisyonu (%5)</span>
+    <strong>{commission.toFixed(2)} TL</strong>
+  </div>
+
+  <div className="sellerEarnings">
+    <span>Satıştan eline geçecek tutar</span>
+    <strong>{sellerEarnings.toFixed(2)} TL</strong>
+  </div>
+</div>
               <div className="field">
                 <label>SATIŞ FİYATI (₺)</label>
                 <input
