@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -10,11 +11,11 @@ export default function LoginPage() {
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
 
-  async function handleLogin(e: React.FormEvent) {
+  async function handleLogin(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
     if (!supabase) {
-      setMessage('Bağlantı ayarları bulunamadı.');
+      setMessage('Supabase bağlantısı bulunamadı.');
       return;
     }
 
@@ -74,3 +75,4 @@ export default function LoginPage() {
     </main>
   );
 }
+
