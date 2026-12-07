@@ -1,5 +1,6 @@
 'use client';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { supabase } from '../lib/supabase';
 import { Search, ShoppingCart, UserRound, Gamepad2, Coins, Gem, ShieldCheck, Zap, Headphones, ChevronRight, Menu, X, Heart, SlidersHorizontal } from 'lucide-react';
 
 type Product = { id:number; title:string; game:string; category:string; price:number; oldPrice?:number; seller:string; badge?:string; image:string; };
