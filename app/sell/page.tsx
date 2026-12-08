@@ -1,13 +1,26 @@
 
-
-
-
 'use client';
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { supabase } from '../../lib/supabase';
+
+const GAMES = [
+  'PUBG Mobile',
+  'Valorant',
+  'CS2',
+  'Fortnite',
+  'Minecraft',
+  'League of Legends',
+  'Roblox',
+  'Call of Duty',
+  'Free Fire',
+  'Mobile Legends',
+  'GTA V',
+  'EA SPORTS FC',
+  'Diğer',
+];
 
 export default function SellPage() {
   const router = useRouter();
@@ -88,13 +101,28 @@ export default function SellPage() {
       return;
     }
 
+    if (!title.trim() || !description.trim()) {
+      setMessage('Başlık ve açıklama alanlarını doldur.');
+      return;
+    }
+
+    if (!game) {
+      setMessage('Lütfen bir oyun seç.');
+      return;
+    }
+
     if (!Number.isFinite(numericPrice) || numericPrice <= 0) {
       setMessage('Lütfen geçerli bir satış fiyatı gir.');
       return;
     }
 
-    if (!Number.isInteger(Number(stock)) || Number(stock) < 0) {
-      setMessage('Stok adedi sıfır veya daha büyük tam sayı olmalı.');
+    if (!Number.isInteger(Number(stock)) || Number(stock) < 1) {
+      setMessage('Stok adedi en az 1 olmalı.');
+      return;
+    }
+
+    if (images.length === 0) {
+      setMessage('Lütfen en az bir ürün fotoğrafı ekle.');
       return;
     }
 
@@ -102,7 +130,10 @@ export default function SellPage() {
     setMessage('');
 
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user }, error: authError } =
+        await supabase.auth.getUser();
+
+      if (authError) throw authError;
 
       if (!user) {
         router.replace('/login');
@@ -131,28 +162,44 @@ export default function SellPage() {
         imageUrls.push(data.publicUrl);
       }
 
-      const { error } = await supabase.from('products').insert({
-        seller_id: user.id,
-        title,
-        description,
-        category,
-        game,
-        price: numericPrice,
-        stock: Number(stock),
-        image_urls: imageUrls,
-        image_url: imageUrls[0] || null,
-        status: 'approved',
-      });
+      const { data: newProduct, error } = await supabase
+        .from('products')
+        .insert({
+          seller_id: user.id,
+          title: title.trim(),
+          description: description.trim(),
+          category,
+          game,
+          price: numericPrice,
+          stock: Number(stock),
+          image_urls: imageUrls,
+          image_url: imageUrls[0] || null,
+          status: 'approved',
+        })
+        .select('id')
+        .single();
 
       if (error) throw error;
 
-      setMessage('İlanın başarıyla yayınlandı! Artık ana sayfada görünmesi gerekiyor.');
+      setMessage('İlanın başarıyla yayınlandı!');
+
       setTitle('');
       setDescription('');
+      setCategory('Oyun Parası');
+      setGame('PUBG Mobile');
       setPrice('');
       setStock('1');
       setImages([]);
+
+      if (newProduct?.id) {
+        setTimeout(() => {
+          router.push(`/product/${newProduct.id}`);
+          router.refresh();
+        }, 1200);
+      }
     } catch (error) {
+      console.error('İlan oluşturma hatası:', error);
+
       setMessage(
         'Hata: ' +
           (error instanceof Error ? error.message : 'Bir sorun oluştu.')
@@ -167,15 +214,25 @@ export default function SellPage() {
       <div className="sellContainer">
 
         <header className="sellHeader">
-          <Link href="/" className="logo" aria-label="GameFrom ana sayfa">
-            <img src="/gamefrom-logo.png" alt="GameFrom" />
+          <Link href="/" className="logo">
+            <img
+              src="/gamefrom-logo.png"
+              alt="GameFrom"
+            />
           </Link>
-          <Link href="/" className="backLink">← Ana sayfa</Link>
+
+          <Link href="/" className="backLink">
+            ← Ana sayfa
+          </Link>
         </header>
 
         <div className="intro">
           <div className="eyebrow">GAMEFROM SATICI MERKEZİ</div>
-          <h1>Yeni ilanını <span>yayınla.</span></h1>
+
+          <h1>
+            Yeni ilanını <span>yayınla.</span>
+          </h1>
+
           <p>
             Ürününü oyuncularla buluştur. Bilgileri doldur,
             görsellerini ekle ve satışa hazırlan.
@@ -220,22 +277,20 @@ export default function SellPage() {
 
             <div className="field">
               <label>OYUN SEÇ</label>
-              <select value={game} onChange={(e) => setGame(e.target.value)} required>
-                <option>PUBG Mobile</option>
-                <option>Valorant</option>
-                <option>Counter-Strike 2</option>
-                <option>League of Legends</option>
-                <option>Fortnite</option>
-                <option>Roblox</option>
-                <option>Mobile Legends</option>
-                <option>Call of Duty</option>
-                <option>Free Fire</option>
-                <option>GTA V</option>
-                <option>Minecraft</option>
-                <option>EA SPORTS FC</option>
-                <option>Diğer</option>
+              <select
+                value={game}
+                onChange={(e) => setGame(e.target.value)}
+                required
+              >
+                {GAMES.map((item) => (
+                  <option key={item} value={item}>
+                    {item}
+                  </option>
+                ))}
               </select>
-              <small>İlanının ait olduğu oyunu seç. Alıcılar oyun filtresini kullanabilecek.</small>
+              <small>
+                İlanının ait olduğu oyunu seç. Alıcılar oyun filtresini kullanabilecek.
+              </small>
             </div>
 
             <div className="field">
@@ -280,7 +335,7 @@ export default function SellPage() {
                 <label>STOK ADEDİ</label>
                 <input
                   type="number"
-                  min="0"
+                  min="1"
                   step="1"
                   value={stock}
                   onChange={(e) => setStock(e.target.value)}
@@ -295,11 +350,15 @@ export default function SellPage() {
                 <span>GameFrom komisyonu (%5)</span>
                 <strong>{money(commission)} TL</strong>
               </div>
+
               <div className="commissionRow sellerEarnings">
                 <span>Satıştan eline geçecek tutar</span>
                 <strong>{money(sellerEarnings)} TL</strong>
               </div>
-              <p>Her satışta ürün fiyatının %5'i platform komisyonu olarak hesaplanır.</p>
+
+              <p>
+                Her satışta ürün fiyatının %5'i platform komisyonu olarak hesaplanır.
+              </p>
             </div>
 
             <div className="divider" />
@@ -320,6 +379,7 @@ export default function SellPage() {
                 onChange={handleImages}
                 hidden
               />
+
               <div className="uploadIcon">＋</div>
               <strong>Fotoğraf seçmek için tıkla</strong>
               <span>JPG, PNG veya WEBP · En fazla 5 fotoğraf · Her biri 5 MB</span>
@@ -329,7 +389,11 @@ export default function SellPage() {
               <div className="previewGrid">
                 {previews.map((src, index) => (
                   <div className="previewItem" key={src}>
-                    <img src={src} alt={`Ürün fotoğrafı ${index + 1}`} />
+                    <img
+                      src={src}
+                      alt={`Ürün fotoğrafı ${index + 1}`}
+                    />
+
                     <button
                       type="button"
                       className="removeImage"
@@ -341,22 +405,39 @@ export default function SellPage() {
                     >
                       ×
                     </button>
-                    {index === 0 && <span className="mainPhoto">Kapak</span>}
+
+                    {index === 0 && (
+                      <span className="mainPhoto">Kapak</span>
+                    )}
                   </div>
                 ))}
               </div>
             )}
 
-            <div className="photoCount">{images.length}/5 fotoğraf seçildi</div>
+            <div className="photoCount">
+              {images.length}/5 fotoğraf seçildi
+            </div>
 
             {message && (
-              <div className={message.startsWith('Hata:') ? 'message error' : 'message'}>
+              <div
+                className={
+                  message.startsWith('Hata:')
+                    ? 'message error'
+                    : 'message'
+                }
+              >
                 {message}
               </div>
             )}
 
-            <button className="submitButton" type="submit" disabled={loading}>
-              {loading ? 'İlanın gönderiliyor...' : 'İlanı Yayına Gönder →'}
+            <button
+              className="submitButton"
+              type="submit"
+              disabled={loading}
+            >
+              {loading
+                ? 'İlanın gönderiliyor...'
+                : 'İlanı Yayına Gönder →'}
             </button>
 
             <p className="secureText">
@@ -367,11 +448,14 @@ export default function SellPage() {
           <aside className="sidePanel">
             <div className="sideCard">
               <div className="sideIcon">✦</div>
+
               <h3>Daha iyi ilan, daha fazla ilgi.</h3>
+
               <p>
                 Açık bir başlık, detaylı açıklama ve kaliteli görseller
                 alıcıların ürününü daha iyi tanımasına yardımcı olur.
               </p>
+
               <div className="tip">
                 <span>01</span>
                 <div>
@@ -379,6 +463,7 @@ export default function SellPage() {
                   <p>Ürünün gerçek fotoğraflarını ekle.</p>
                 </div>
               </div>
+
               <div className="tip">
                 <span>02</span>
                 <div>
@@ -386,6 +471,7 @@ export default function SellPage() {
                   <p>Alıcının merak edebileceği bilgileri yaz.</p>
                 </div>
               </div>
+
               <div className="tip">
                 <span>03</span>
                 <div>
@@ -411,10 +497,12 @@ export default function SellPage() {
           color: #f5f3ff;
           padding: 0 20px 70px;
         }
+
         .sellContainer {
           max-width: 1120px;
           margin: auto;
         }
+
         .sellHeader {
           height: 82px;
           display: flex;
@@ -422,25 +510,39 @@ export default function SellPage() {
           justify-content: space-between;
           border-bottom: 1px solid #242233;
         }
+
         .logo {
-          color: white;
-          font-size: 23px;
-          font-weight: 900;
-          letter-spacing: 1px;
-          text-decoration: none;
+          display: flex;
+          align-items: center;
+          width: 175px;
+          height: 58px;
+          flex-shrink: 0;
+          overflow: hidden;
         }
+
         .logo img {
           display: block;
-          width: 155px;
-          height: auto;
+          width: 175px;
+          height: 52px;
+          max-width: 100%;
           object-fit: contain;
+          object-position: left center;
         }
+
         .backLink {
           color: #aaa5bd;
           text-decoration: none;
           font-size: 14px;
         }
-        .intro { padding: 55px 0 35px; }
+
+        .backLink:hover {
+          color: #bd96ff;
+        }
+
+        .intro {
+          padding: 55px 0 35px;
+        }
+
         .eyebrow {
           color: #ae83ff;
           font-size: 11px;
@@ -448,6 +550,7 @@ export default function SellPage() {
           letter-spacing: 2px;
           margin-bottom: 15px;
         }
+
         .intro h1 {
           font-size: clamp(32px, 5vw, 48px);
           line-height: 1.15;
@@ -455,7 +558,11 @@ export default function SellPage() {
           margin: 0;
           font-weight: 900;
         }
-        .intro h1 span { color: #a879ff; }
+
+        .intro h1 span {
+          color: #a879ff;
+        }
+
         .intro > p {
           color: #9994aa;
           max-width: 580px;
@@ -463,24 +570,33 @@ export default function SellPage() {
           font-size: 15px;
           margin-top: 14px;
         }
+
         .contentGrid {
           display: grid;
           grid-template-columns: minmax(0, 1fr) 310px;
           gap: 22px;
           align-items: start;
         }
-        .sellCard, .sideCard, .helpCard {
+
+        .sellCard,
+        .sideCard,
+        .helpCard {
           background: #11111c;
           border: 1px solid #28253a;
           border-radius: 18px;
         }
-        .sellCard { padding: 30px; }
+
+        .sellCard {
+          padding: 30px;
+        }
+
         .sectionTitle {
           display: flex;
           align-items: center;
           gap: 14px;
           margin-bottom: 27px;
         }
+
         .sectionNumber {
           width: 42px;
           height: 42px;
@@ -493,14 +609,23 @@ export default function SellPage() {
           font-size: 13px;
           flex-shrink: 0;
         }
-        .sectionTitle h2 { margin: 0 0 5px; font-size: 18px; }
+
+        .sectionTitle h2 {
+          margin: 0 0 5px;
+          font-size: 18px;
+        }
+
         .sectionTitle p {
           margin: 0;
           color: #858095;
           font-size: 12px;
           line-height: 1.5;
         }
-        .field { margin-bottom: 23px; }
+
+        .field {
+          margin-bottom: 23px;
+        }
+
         .field label {
           display: block;
           color: #c8c2d8;
@@ -509,7 +634,10 @@ export default function SellPage() {
           letter-spacing: 1px;
           margin-bottom: 10px;
         }
-        .field input, .field select, .field textarea {
+
+        .field input,
+        .field select,
+        .field textarea {
           width: 100%;
           box-sizing: border-box;
           border: 1px solid #302c43;
@@ -522,27 +650,43 @@ export default function SellPage() {
           font-size: 14px;
           transition: border .2s;
         }
-        .field input:focus, .field select:focus, .field textarea:focus {
+
+        .field input:focus,
+        .field select:focus,
+        .field textarea:focus {
           border-color: #9865f5;
         }
-        .field input::placeholder, .field textarea::placeholder { color: #656074; }
-        .field textarea { resize: vertical; min-height: 130px; line-height: 1.6; }
+
+        .field input::placeholder,
+        .field textarea::placeholder {
+          color: #656074;
+        }
+
+        .field textarea {
+          resize: vertical;
+          min-height: 130px;
+          line-height: 1.6;
+        }
+
         .field small {
           display: block;
           color: #777286;
           font-size: 11px;
           margin-top: 8px;
         }
+
         .twoColumns {
           display: grid;
           grid-template-columns: 1fr 1fr;
           gap: 15px;
         }
+
         .divider {
           height: 1px;
           background: #28253a;
           margin: 30px 0;
         }
+
         .commissionBox {
           background: #191426;
           border: 1px solid #493568;
@@ -550,6 +694,7 @@ export default function SellPage() {
           padding: 17px;
           margin: -5px 0 25px;
         }
+
         .commissionRow {
           display: flex;
           justify-content: space-between;
@@ -558,22 +703,30 @@ export default function SellPage() {
           font-size: 12px;
           padding: 8px 0;
         }
-        .commissionRow strong { color: #f0eaff; white-space: nowrap; }
+
+        .commissionRow strong {
+          color: #f0eaff;
+          white-space: nowrap;
+        }
+
         .sellerEarnings {
           border-top: 1px solid #3a2c50;
           margin-top: 8px;
           padding-top: 15px;
         }
+
         .sellerEarnings strong {
           color: #a8f0bd;
           font-size: 17px;
         }
+
         .commissionBox > p {
           color: #898399;
           font-size: 11px;
           line-height: 1.5;
           margin: 12px 0 0;
         }
+
         .uploadArea {
           min-height: 155px;
           border: 1px dashed #66518f;
@@ -588,7 +741,12 @@ export default function SellPage() {
           cursor: pointer;
           padding: 18px;
         }
-        .uploadArea:hover { border-color: #b38aff; background: #1c162b; }
+
+        .uploadArea:hover {
+          border-color: #b38aff;
+          background: #1c162b;
+        }
+
         .uploadIcon {
           width: 38px;
           height: 38px;
@@ -599,14 +757,23 @@ export default function SellPage() {
           color: #c5a6ff;
           font-size: 26px;
         }
-        .uploadArea strong { font-size: 14px; }
-        .uploadArea span { color: #898399; font-size: 11px; }
+
+        .uploadArea strong {
+          font-size: 14px;
+        }
+
+        .uploadArea span {
+          color: #898399;
+          font-size: 11px;
+        }
+
         .previewGrid {
           display: grid;
           grid-template-columns: repeat(3, minmax(0, 1fr));
           gap: 12px;
           margin-top: 17px;
         }
+
         .previewItem {
           height: 115px;
           position: relative;
@@ -615,7 +782,13 @@ export default function SellPage() {
           background: #080810;
           border: 1px solid #302c43;
         }
-        .previewItem img { width: 100%; height: 100%; object-fit: cover; }
+
+        .previewItem img {
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+        }
+
         .removeImage {
           position: absolute;
           top: 6px;
@@ -629,6 +802,7 @@ export default function SellPage() {
           cursor: pointer;
           font-size: 19px;
         }
+
         .mainPhoto {
           position: absolute;
           bottom: 6px;
@@ -639,12 +813,14 @@ export default function SellPage() {
           padding: 4px 7px;
           border-radius: 5px;
         }
+
         .photoCount {
           color: #928ba3;
           font-size: 11px;
           margin-top: 12px;
           text-align: right;
         }
+
         .message {
           padding: 13px;
           background: #17291f;
@@ -655,11 +831,13 @@ export default function SellPage() {
           margin-top: 20px;
           line-height: 1.5;
         }
+
         .message.error {
           background: #2b171d;
           border-color: #713343;
           color: #ffb3c1;
         }
+
         .submitButton {
           width: 100%;
           border: none;
@@ -672,16 +850,33 @@ export default function SellPage() {
           font-weight: 800;
           cursor: pointer;
         }
-        .submitButton:hover { filter: brightness(1.13); }
-        .submitButton:disabled { opacity: .6; cursor: not-allowed; }
+
+        .submitButton:hover {
+          filter: brightness(1.13);
+        }
+
+        .submitButton:disabled {
+          opacity: .6;
+          cursor: not-allowed;
+        }
+
         .secureText {
           color: #777286;
           text-align: center;
           font-size: 11px;
           margin: 13px 0 0;
         }
-        .sidePanel { display: flex; flex-direction: column; gap: 16px; }
-        .sideCard { padding: 23px; }
+
+        .sidePanel {
+          display: flex;
+          flex-direction: column;
+          gap: 16px;
+        }
+
+        .sideCard {
+          padding: 23px;
+        }
+
         .sideIcon {
           width: 42px;
           height: 42px;
@@ -692,12 +887,20 @@ export default function SellPage() {
           color: #c29bff;
           font-size: 23px;
         }
-        .sideCard h3 { font-size: 19px; line-height: 1.4; margin: 18px 0 9px; }
-        .sideCard > p, .helpCard p {
+
+        .sideCard h3 {
+          font-size: 19px;
+          line-height: 1.4;
+          margin: 18px 0 9px;
+        }
+
+        .sideCard > p,
+        .helpCard p {
           color: #928ba3;
           font-size: 12px;
           line-height: 1.7;
         }
+
         .tip {
           display: flex;
           gap: 12px;
@@ -705,37 +908,89 @@ export default function SellPage() {
           padding-top: 17px;
           margin-top: 17px;
         }
-        .tip > span { color: #b78aff; font-size: 12px; font-weight: 900; }
-        .tip strong { font-size: 12px; }
-        .tip p { color: #858095; font-size: 11px; margin: 5px 0 0; line-height: 1.5; }
+
+        .tip > span {
+          color: #b78aff;
+          font-size: 12px;
+          font-weight: 900;
+        }
+
+        .tip strong {
+          font-size: 12px;
+        }
+
+        .tip p {
+          color: #858095;
+          font-size: 11px;
+          margin: 5px 0 0;
+          line-height: 1.5;
+        }
+
         .helpCard {
           padding: 22px;
           background: linear-gradient(135deg, #201532, #12111d);
         }
+
         .helpCard > span {
           color: #b78aff;
           font-size: 10px;
           font-weight: 900;
           letter-spacing: 2px;
         }
-        .helpCard h3 { margin: 12px 0 5px; font-size: 18px; }
-        .helpCard p { margin-bottom: 0; }
-        @media (max-width: 800px) {
-          .contentGrid { grid-template-columns: 1fr; }
-          .sidePanel { display: grid; grid-template-columns: 1fr 1fr; }
+
+        .helpCard h3 {
+          margin: 12px 0 5px;
+          font-size: 18px;
         }
+
+        .helpCard p {
+          margin-bottom: 0;
+        }
+
+        @media (max-width: 800px) {
+          .contentGrid {
+            grid-template-columns: 1fr;
+          }
+
+          .sidePanel {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+          }
+        }
+
         @media (max-width: 520px) {
-          .sellPage { padding-left: 13px; padding-right: 13px; }
-          .sellCard { padding: 20px 15px; }
-          .intro { padding: 38px 0 25px; }
-          .twoColumns { grid-template-columns: 1fr; gap: 0; }
-          .sidePanel { display: flex; }
-          .previewGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+          .sellPage {
+            padding-left: 13px;
+            padding-right: 13px;
+          }
+
+          .sellCard {
+            padding: 20px 15px;
+          }
+
+          .intro {
+            padding: 38px 0 25px;
+          }
+
+          .twoColumns {
+            grid-template-columns: 1fr;
+            gap: 0;
+          }
+
+          .sidePanel {
+            display: flex;
+          }
+
+          .previewGrid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+
+          .logo,
+          .logo img {
+            width: 145px;
+          }
         }
       `}</style>
     </main>
   );
 }
-
-
-
