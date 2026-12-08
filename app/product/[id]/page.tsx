@@ -8,372 +8,562 @@ import { supabase } from '../../../lib/supabase';
 
 type Product = {
   id: string;
+  seller_id: string;
   title: string;
-  description?: string;
-  category?: string;
+  description: string | null;
+  category: string | null;
   price: number;
-  image_url?: string;
-  image_urls?: string[];
-  images?: string[];
+  stock: number | null;
+  status: string;
+  image_url: string | null;
+  image_urls: string[] | null;
 };
 
-export default function ProductPage() {
+type Comment = {
+  id: string;
+  product_id: string;
+  user_id: string;
+  display_name: string;
+  content: string;
+  rating: number | null;
+  created_at: string;
+};
+
+type Profile = {
+  id: string;
+  username: string | null;
+};
+
+export default function ProductDetailPage() {
   const params = useParams();
   const router = useRouter();
-  const id = params.id as string;
+  const id = String(params.id);
 
   const [product, setProduct] = useState<Product | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [seller, setSeller] = useState<Profile | null>(null);
+  const [similar, setSimilar] = useState<Product[]>([]);
+  const [comments, setComments] = useState<Comment[]>([]);
   const [selectedImage, setSelectedImage] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [user, setUser] = useState<any>(null);
+  const [username, setUsername] = useState('Kullanıcı');
+  const [commentText, setCommentText] = useState('');
+  const [rating, setRating] = useState(5);
+  const [sending, setSending] = useState(false);
   const [message, setMessage] = useState('');
 
   useEffect(() => {
-    async function loadProduct() {
-      if (!supabase || !id) {
-        setLoading(false);
-        return;
-      }
-
-      const { data, error } = await supabase
-        .from('products')
-        .select('*')
-        .eq('id', id)
-        .single();
-
-      if (!error && data) {
-        setProduct(data as Product);
-      }
-
-      setLoading(false);
-    }
-
-    loadProduct();
+    loadPage();
   }, [id]);
 
-  const images = product
-    ? [
-        ...(Array.isArray(product.image_urls) ? product.image_urls : []),
-        ...(Array.isArray(product.images) ? product.images : []),
-        ...(product.image_url ? [product.image_url] : []),
-      ].filter((value, index, array) =>
-        typeof value === 'string' &&
-        value.length > 0 &&
-        array.indexOf(value) === index
-      ).slice(0, 5)
-    : [];
-
-  function addToCart() {
-    if (!product) return;
-
-    try {
-      const cart = JSON.parse(
-        localStorage.getItem('gamefrom-cart') || '[]'
-      );
-
-      const existing = cart.find(
-        (item: { id: string }) => item.id === product.id
-      );
-
-      if (existing) {
-        existing.quantity += 1;
-      } else {
-        cart.push({
-          id: product.id,
-          title: product.title,
-          price: product.price,
-          image: images[0] || '',
-          quantity: 1,
-        });
-      }
-
-      localStorage.setItem('gamefrom-cart', JSON.stringify(cart));
-      window.dispatchEvent(new Event('gamefrom-cart-updated'));
-
-      setMessage('Ürün sepetine eklendi!');
-      setTimeout(() => setMessage(''), 2500);
-    } catch {
-      setMessage('Sepete eklenirken bir hata oluştu.');
+  async function loadPage() {
+    if (!supabase) {
+      setLoading(false);
+      return;
     }
+
+    setLoading(true);
+
+    const { data: authData } = await supabase.auth.getUser();
+    setUser(authData.user ?? null);
+
+    if (authData.user) {
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('id, username')
+        .eq('id', authData.user.id)
+        .maybeSingle();
+
+      if (profile?.username) {
+        setUsername(profile.username);
+      }
+    }
+
+    const { data: item, error } = await supabase
+      .from('products')
+      .select('*')
+      .eq('id', id)
+      .single();
+
+    if (error || !item) {
+      setProduct(null);
+      setLoading(false);
+      return;
+    }
+
+    setProduct(item as Product);
+
+    if (item.seller_id) {
+      const { data: sellerData } = await supabase
+        .from('profiles')
+        .select('id, username')
+        .eq('id', item.seller_id)
+        .maybeSingle();
+
+      setSeller(sellerData);
+    }
+
+    const { data: similarData } = await supabase
+      .from('products')
+      .select('*')
+      .eq('category', item.category)
+      .eq('status', 'approved')
+      .neq('id', item.id)
+      .limit(4);
+
+    setSimilar((similarData || []) as Product[]);
+
+    const { data: commentData } = await supabase
+      .from('product_comments')
+      .select('*')
+      .eq('product_id', id)
+      .order('created_at', { ascending: false });
+
+    setComments((commentData || []) as Comment[]);
+    setLoading(false);
   }
+
+  function getImages(item: Product) {
+    const images = Array.isArray(item.image_urls)
+      ? item.image_urls.filter(Boolean)
+      : [];
+
+    if (images.length > 0) return images;
+    if (item.image_url) return [item.image_url];
+
+    return [];
+  }
+
+  function addToCart(item: Product) {
+    const cart = JSON.parse(
+      localStorage.getItem('gamefrom-cart') || '[]'
+    );
+
+    const existing = cart.find((x: any) => x.id === item.id);
+
+    if (existing) {
+      existing.quantity = (existing.quantity || 1) + 1;
+    } else {
+      cart.push({
+        id: item.id,
+        title: item.title,
+        price: Number(item.price),
+        image: getImages(item)[0] || '',
+        quantity: 1,
+      });
+    }
+
+    localStorage.setItem('gamefrom-cart', JSON.stringify(cart));
+    window.dispatchEvent(new Event('gamefrom-cart-updated'));
+
+    setMessage('Ürün sepetine eklendi!');
+    setTimeout(() => setMessage(''), 2500);
+  }
+
+  async function submitComment() {
+    if (!supabase || !product) return;
+
+    if (!user) {
+      router.push('/login');
+      return;
+    }
+
+    if (!commentText.trim()) {
+      setMessage('Lütfen yorumunu yaz.');
+      return;
+    }
+
+    setSending(true);
+    setMessage('');
+
+    const { error } = await supabase
+      .from('product_comments')
+      .insert({
+        product_id: product.id,
+        user_id: user.id,
+        display_name: username,
+        content: commentText.trim(),
+        rating,
+      });
+
+    if (error) {
+      setMessage('Yorum gönderilemedi: ' + error.message);
+    } else {
+      setCommentText('');
+      setRating(5);
+      setMessage('Değerlendirmen başarıyla gönderildi!');
+      const { data } = await supabase
+        .from('product_comments')
+        .select('*')
+        .eq('product_id', product.id)
+        .order('created_at', { ascending: false });
+
+      setComments((data || []) as Comment[]);
+    }
+
+    setSending(false);
+  }
+
+  const averageRating =
+    comments.filter((c) => c.rating && c.rating >= 1 && c.rating <= 5)
+      .length > 0
+      ? comments.reduce(
+          (sum, c) => sum + (c.rating || 0),
+          0
+        ) /
+        comments.filter((c) => c.rating && c.rating >= 1 && c.rating <= 5)
+          .length
+      : 0;
 
   if (loading) {
-    return <main className="detail-page">İlan yükleniyor...</main>;
-  }
-
-  if (!product) {
     return (
-      <main className="detail-page">
-        <h2>İlan bulunamadı</h2>
-        <Link href="/">Ana sayfaya dön</Link>
+      <main className="min-h-screen bg-[#09090f] text-white flex items-center justify-center">
+        <div className="text-center">
+          <div className="text-3xl mb-3">🎮</div>
+          <p className="text-gray-400">Ürün yükleniyor...</p>
+        </div>
       </main>
     );
   }
 
+  if (!product) {
+    return (
+      <main className="min-h-screen bg-[#09090f] text-white flex items-center justify-center p-6">
+        <div className="text-center">
+          <h1 className="text-3xl font-bold mb-3">Ürün bulunamadı</h1>
+          <p className="text-gray-400 mb-6">
+            Bu ilan kaldırılmış veya artık mevcut değil.
+          </p>
+          <Link
+            href="/"
+            className="bg-purple-600 px-6 py-3 rounded-xl font-bold"
+          >
+            Ana sayfaya dön
+          </Link>
+        </div>
+      </main>
+    );
+  }
+
+  const images = getImages(product);
+  const currentImage = images[selectedImage];
+
   return (
-    <main className="detail-page">
-      <header className="detail-header">
-        <Link href="/" className="detail-logo">GF <span>GAMEFROM</span></Link>
-        <Link href="/cart" className="detail-cart">🛒 Sepetim</Link>
+    <main className="min-h-screen bg-[#09090f] text-white">
+      <header className="border-b border-white/10 bg-[#101019]">
+        <div className="max-w-7xl mx-auto px-5 py-4 flex items-center justify-between gap-4">
+          <Link href="/" className="text-2xl font-black tracking-tight">
+            <span className="text-purple-400">GAME</span>FROM
+          </Link>
+
+          <div className="flex gap-3 items-center">
+            <Link
+              href="/"
+              className="text-gray-300 hover:text-white text-sm"
+            >
+              Ana sayfa
+            </Link>
+            <Link
+              href="/cart"
+              className="bg-purple-600 hover:bg-purple-500 px-4 py-2 rounded-xl font-bold text-sm"
+            >
+              🛒 Sepetim
+            </Link>
+          </div>
+        </div>
       </header>
 
-      <div className="detail-container">
-        <Link href="/" className="detail-back">← İlanlara geri dön</Link>
+      <div className="max-w-7xl mx-auto px-5 py-7">
+        <div className="text-sm text-gray-500 mb-6">
+          <Link href="/" className="hover:text-purple-400">Ana Sayfa</Link>
+          {' / '}
+          <span>{product.category || 'Oyun Ürünleri'}</span>
+          {' / '}
+          <span className="text-gray-300">{product.title}</span>
+        </div>
 
-        <div className="detail-grid">
-          <section className="detail-gallery">
-            <div className="detail-main-image">
-              {images[selectedImage] ? (
-                <img src={images[selectedImage]} alt={product.title} />
-              ) : (
-                <div className="detail-no-image">🎮 Fotoğraf bulunmuyor</div>
-              )}
+        {message && (
+          <div className="mb-5 rounded-xl border border-purple-500/30 bg-purple-500/10 px-4 py-3 text-purple-200">
+            {message}
+          </div>
+        )}
+
+        <section className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+          <div>
+            <div className="bg-[#151521] border border-white/10 rounded-3xl overflow-hidden">
+              <div className="aspect-[4/3] flex items-center justify-center bg-[#11111b]">
+                {currentImage ? (
+                  <img
+                    src={currentImage}
+                    alt={product.title}
+                    className="w-full h-full object-contain"
+                  />
+                ) : (
+                  <div className="text-7xl">🎮</div>
+                )}
+              </div>
             </div>
 
             {images.length > 1 && (
-              <div className="detail-thumbnails">
-                {images.map((image, index) => (
+              <div className="grid grid-cols-5 gap-3 mt-4">
+                {images.slice(0, 5).map((img, index) => (
                   <button
-                    key={image}
-                    className={selectedImage === index ? 'active' : ''}
+                    key={index}
                     onClick={() => setSelectedImage(index)}
+                    className={`aspect-square overflow-hidden rounded-xl border-2 ${
+                      selectedImage === index
+                        ? 'border-purple-500'
+                        : 'border-white/10'
+                    }`}
                   >
-                    <img src={image} alt={`Ürün fotoğrafı ${index + 1}`} />
+                    <img
+                      src={img}
+                      alt={`Ürün fotoğrafı ${index + 1}`}
+                      className="w-full h-full object-cover"
+                    />
                   </button>
                 ))}
               </div>
             )}
-          </section>
+          </div>
 
-          <section className="detail-info">
-            <span className="detail-category">
-              {product.category || 'Oyun İlanı'}
+          <div className="bg-[#151521] border border-white/10 rounded-3xl p-6 md:p-8">
+            <span className="inline-block bg-purple-500/15 text-purple-300 px-3 py-1 rounded-full text-xs font-bold mb-4">
+              {product.category || 'Oyun Ürünü'}
             </span>
 
-            <h1>{product.title}</h1>
+            <h1 className="text-3xl md:text-4xl font-black leading-tight mb-5">
+              {product.title}
+            </h1>
 
-            <div className="detail-price">
-              {Number(product.price).toLocaleString('tr-TR')} TL
+            <div className="flex items-center gap-3 mb-6">
+              <div className="text-yellow-400 text-lg">
+                {averageRating > 0 ? '★'.repeat(Math.round(averageRating)) : '☆☆☆☆☆'}
+              </div>
+              <span className="text-gray-400 text-sm">
+                {averageRating > 0
+                  ? `${averageRating.toFixed(1)} / 5 (${comments.length} yorum)`
+                  : 'Henüz değerlendirme yok'}
+              </span>
             </div>
 
-            <div className="detail-divider" />
-
-            <h3>Ürün Açıklaması</h3>
-            <p className="detail-description">
-              {product.description || 'Bu ilan için henüz açıklama eklenmemiş.'}
-            </p>
-
-            <div className="detail-security">
-              <span>🛡️</span>
-              <div>
-                <strong>GameFrom Güvenli Alışveriş</strong>
-                <p>Güvenli alışveriş özellikleri hazırlanıyor.</p>
+            <div className="border-y border-white/10 py-6 mb-6">
+              <p className="text-gray-400 text-sm mb-2">Satış fiyatı</p>
+              <div className="text-4xl font-black text-purple-300">
+                {Number(product.price).toLocaleString('tr-TR')} ₺
               </div>
             </div>
 
-            <button className="detail-add-button" onClick={addToCart}>
+            <div className="mb-6">
+              <p className="text-gray-400 text-sm mb-2">Satıcı</p>
+              <div className="flex items-center gap-3 bg-[#20202d] rounded-2xl p-4">
+                <div className="w-11 h-11 rounded-full bg-purple-600 flex items-center justify-center text-xl font-bold">
+                  {(seller?.username || 'S').charAt(0).toUpperCase()}
+                </div>
+                <div>
+                  <p className="font-bold">
+                    {seller?.username || 'GameFrom Satıcısı'}
+                  </p>
+                  <p className="text-xs text-gray-400">
+                    GameFrom satıcısı
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="mb-7">
+              <p className="text-gray-400 text-sm mb-2">Stok durumu</p>
+              <p className="font-semibold">
+                {Number(product.stock) > 0
+                  ? `${product.stock} adet mevcut`
+                  : 'Stok bilgisi mevcut değil'}
+              </p>
+            </div>
+
+            <button
+              onClick={() => addToCart(product)}
+              className="w-full bg-purple-600 hover:bg-purple-500 rounded-2xl py-4 font-black text-lg"
+            >
               🛒 SEPETE EKLE
             </button>
 
-            {message && <div className="detail-message">{message}</div>}
-
             <button
-              className="detail-buy-button"
               onClick={() => router.push('/cart')}
+              className="w-full mt-3 bg-white/5 hover:bg-white/10 border border-white/10 rounded-2xl py-4 font-bold"
             >
               SEPETİME GİT
             </button>
-          </section>
-        </div>
-      </div>
 
-      <style jsx>{`
-        .detail-page {
-          min-height: 100vh;
-          background: #090914;
-          color: white;
-          font-family: Arial, sans-serif;
-        }
-        .detail-header {
-          height: 75px;
-          padding: 0 7%;
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          border-bottom: 1px solid #29243e;
-          background: #10101d;
-        }
-        .detail-logo {
-          color: #a78bfa;
-          font-size: 25px;
-          font-weight: 900;
-          text-decoration: none;
-        }
-        .detail-logo span {
-          color: white;
-          font-size: 17px;
-          margin-left: 7px;
-        }
-        .detail-cart {
-          color: white;
-          text-decoration: none;
-          border: 1px solid #7547d8;
-          padding: 12px 18px;
-          border-radius: 9px;
-        }
-        .detail-container {
-          max-width: 1150px;
-          margin: 35px auto;
-          padding: 0 20px;
-        }
-        .detail-back {
-          display: inline-block;
-          color: #b8a2f7;
-          text-decoration: none;
-          margin-bottom: 25px;
-        }
-        .detail-grid {
-          display: grid;
-          grid-template-columns: 1.1fr 0.9fr;
-          gap: 45px;
-        }
-        .detail-main-image {
-          width: 100%;
-          height: 440px;
-          background: #171525;
-          border: 1px solid #30264c;
-          border-radius: 16px;
-          overflow: hidden;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-        }
-        .detail-main-image img {
-          width: 100%;
-          height: 100%;
-          object-fit: contain;
-        }
-        .detail-no-image {
-          color: #aaa;
-          font-size: 20px;
-        }
-        .detail-thumbnails {
-          display: flex;
-          gap: 10px;
-          margin-top: 13px;
-        }
-        .detail-thumbnails button {
-          width: 75px;
-          height: 70px;
-          padding: 3px;
-          background: #171525;
-          border: 2px solid #30264c;
-          border-radius: 9px;
-          cursor: pointer;
-        }
-        .detail-thumbnails button.active {
-          border-color: #a78bfa;
-        }
-        .detail-thumbnails img {
-          width: 100%;
-          height: 100%;
-          object-fit: cover;
-          border-radius: 5px;
-        }
-        .detail-info {
-          background: #11101e;
-          border: 1px solid #30264c;
-          border-radius: 16px;
-          padding: 30px;
-          height: fit-content;
-        }
-        .detail-category {
-          color: #b69aff;
-          background: #241a3e;
-          padding: 8px 13px;
-          border-radius: 20px;
-          font-size: 12px;
-        }
-        .detail-info h1 {
-          font-size: 29px;
-          line-height: 1.3;
-          margin: 23px 0;
-        }
-        .detail-price {
-          color: #b69aff;
-          font-size: 34px;
-          font-weight: 900;
-        }
-        .detail-divider {
-          height: 1px;
-          background: #30264c;
-          margin: 25px 0;
-        }
-        .detail-info h3 {
-          font-size: 17px;
-        }
-        .detail-description {
-          color: #c4c0d2;
-          line-height: 1.8;
-          white-space: pre-wrap;
-          overflow-wrap: anywhere;
-        }
-        .detail-security {
-          display: flex;
-          gap: 13px;
-          background: #1b1830;
-          border: 1px solid #3b2c63;
-          border-radius: 10px;
-          padding: 15px;
-          margin: 25px 0;
-        }
-        .detail-security > span {
-          font-size: 25px;
-        }
-        .detail-security p {
-          color: #aaa;
-          font-size: 12px;
-          margin-bottom: 0;
-        }
-        .detail-add-button,
-        .detail-buy-button {
-          width: 100%;
-          padding: 16px;
-          border: none;
-          border-radius: 9px;
-          font-weight: 900;
-          cursor: pointer;
-          margin-top: 10px;
-        }
-        .detail-add-button {
-          color: white;
-          background: linear-gradient(90deg, #7139d5, #a855f7);
-        }
-        .detail-buy-button {
-          color: #d8c8ff;
-          background: #211936;
-          border: 1px solid #7046bd;
-        }
-        .detail-message {
-          color: #a7f3d0;
-          margin-top: 12px;
-          text-align: center;
-        }
-        @media (max-width: 750px) {
-          .detail-grid {
-            grid-template-columns: 1fr;
-            gap: 25px;
-          }
-          .detail-main-image {
-            height: 300px;
-          }
-          .detail-info {
-            padding: 22px;
-          }
-          .detail-info h1 {
-            font-size: 23px;
-          }
-        }
-      `}</style>
+            <p className="text-xs text-gray-500 text-center mt-5">
+              GameFrom güvenli oyun pazaryeri
+            </p>
+          </div>
+        </section>
+
+        <section className="mt-10 bg-[#151521] border border-white/10 rounded-3xl p-6 md:p-8">
+          <h2 className="text-2xl font-black mb-5">Ürün açıklaması</h2>
+          <p className="text-gray-300 leading-8 whitespace-pre-wrap">
+            {product.description || 'Bu ürün için henüz açıklama eklenmemiş.'}
+          </p>
+        </section>
+
+        <section className="mt-10">
+          <div className="flex items-center justify-between gap-4 mb-6">
+            <div>
+              <h2 className="text-2xl font-black">Benzer ilanlar</h2>
+              <p className="text-gray-400 text-sm mt-1">
+                Bu kategoriye ait diğer ürünler
+              </p>
+            </div>
+          </div>
+
+          {similar.length === 0 ? (
+            <div className="bg-[#151521] border border-white/10 rounded-2xl p-8 text-center text-gray-400">
+              Şimdilik benzer ilan bulunamadı.
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              {similar.map((item) => {
+                const itemImage = getImages(item)[0];
+
+                return (
+                  <Link
+                    key={item.id}
+                    href={`/product/${item.id}`}
+                    className="bg-[#151521] border border-white/10 rounded-2xl overflow-hidden hover:border-purple-500/60"
+                  >
+                    <div className="aspect-[4/3] bg-[#20202d] flex items-center justify-center">
+                      {itemImage ? (
+                        <img
+                          src={itemImage}
+                          alt={item.title}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <span className="text-4xl">🎮</span>
+                      )}
+                    </div>
+                    <div className="p-4">
+                      <h3 className="font-bold text-sm line-clamp-2 min-h-10">
+                        {item.title}
+                      </h3>
+                      <p className="text-purple-300 font-black mt-3">
+                        {Number(item.price).toLocaleString('tr-TR')} ₺
+                      </p>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        <section className="mt-10 bg-[#151521] border border-white/10 rounded-3xl p-6 md:p-8">
+          <div className="flex flex-wrap justify-between items-center gap-4 mb-7">
+            <div>
+              <h2 className="text-2xl font-black">Yorumlar ve değerlendirmeler</h2>
+              <p className="text-gray-400 text-sm mt-1">
+                Gerçek kullanıcıların ürün hakkındaki görüşleri
+              </p>
+            </div>
+
+            <div className="text-right">
+              <div className="text-yellow-400 text-2xl font-black">
+                {averageRating > 0 ? averageRating.toFixed(1) : '—'} ★
+              </div>
+              <p className="text-gray-500 text-xs">
+                {comments.length} değerlendirme
+              </p>
+            </div>
+          </div>
+
+          <div className="bg-[#20202d] rounded-2xl p-5 mb-8">
+            <h3 className="font-bold mb-4">Değerlendirme yap</h3>
+
+            <p className="text-sm text-gray-400 mb-2">Puanın</p>
+            <div className="flex gap-2 mb-5">
+              {[1, 2, 3, 4, 5].map((star) => (
+                <button
+                  key={star}
+                  onClick={() => setRating(star)}
+                  className={`text-3xl ${
+                    star <= rating ? 'text-yellow-400' : 'text-gray-600'
+                  }`}
+                >
+                  ★
+                </button>
+              ))}
+            </div>
+
+            <textarea
+              value={commentText}
+              onChange={(e) => setCommentText(e.target.value)}
+              placeholder="Ürün hakkındaki düşüncelerini yaz..."
+              rows={4}
+              className="w-full bg-[#11111b] border border-white/10 rounded-xl p-4 outline-none focus:border-purple-500 resize-none"
+            />
+
+            <button
+              onClick={submitComment}
+              disabled={sending}
+              className="mt-4 bg-purple-600 hover:bg-purple-500 disabled:opacity-50 px-6 py-3 rounded-xl font-bold"
+            >
+              {sending ? 'Gönderiliyor...' : 'YORUMU GÖNDER'}
+            </button>
+
+            {!user && (
+              <p className="text-xs text-gray-500 mt-3">
+                Yorum yazmak için giriş yapmalısın.
+              </p>
+            )}
+          </div>
+
+          <div className="space-y-4">
+            {comments.length === 0 ? (
+              <div className="text-center py-10 text-gray-400">
+                <div className="text-4xl mb-3">💬</div>
+                <p>Bu ürüne henüz yorum yapılmamış.</p>
+                <p className="text-sm mt-1">
+                  İlk değerlendirmeyi sen yapabilirsin.
+                </p>
+              </div>
+            ) : (
+              comments.map((comment) => (
+                <div
+                  key={comment.id}
+                  className="border-b border-white/10 pb-5"
+                >
+                  <div className="flex justify-between flex-wrap gap-3">
+                    <div>
+                      <p className="font-bold">
+                        {comment.display_name || 'Kullanıcı'}
+                      </p>
+                      <p className="text-xs text-gray-500 mt-1">
+                        {new Date(comment.created_at).toLocaleDateString('tr-TR')}
+                      </p>
+                    </div>
+                    {comment.rating && (
+                      <div className="text-yellow-400">
+                        {'★'.repeat(comment.rating)}
+                        <span className="text-gray-600">
+                          {'★'.repeat(5 - comment.rating)}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                  <p className="text-gray-300 mt-3 leading-7">
+                    {comment.content}
+                  </p>
+                </div>
+              ))
+            )}
+          </div>
+        </section>
+
+        <footer className="text-center text-gray-600 text-xs py-10">
+          © {new Date().getFullYear()} GameFrom. Tüm hakları saklıdır.
+        </footer>
+      </div>
     </main>
   );
 }
