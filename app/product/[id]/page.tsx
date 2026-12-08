@@ -6,8 +6,14 @@ import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { supabase } from '../../../lib/supabase';
 import {
-  ShoppingCart, ArrowLeft, Gamepad2, Star,
-  ShieldCheck, Store, MessageCircle
+  ShoppingCart,
+  ArrowLeft,
+  Gamepad2,
+  Star,
+  ShieldCheck,
+  Store,
+  MessageCircle,
+  RefreshCw
 } from 'lucide-react';
 
 type Product = {
@@ -58,6 +64,7 @@ export default function ProductDetailPage() {
   const [selectedImage, setSelectedImage] = useState(0);
   const [loading, setLoading] = useState(true);
   const [cartLoading, setCartLoading] = useState(false);
+  const [messageStarting, setMessageStarting] = useState(false);
 
   const [user, setUser] = useState<any>(null);
   const [username, setUsername] = useState('Kullanıcı');
@@ -110,7 +117,7 @@ export default function ProductDetailPage() {
       setProduct(item as Product);
       setSelectedImage(0);
 
-      // SATICI BİLGİLERİ
+      // SATICI PROFİLİ
       if (item.seller_id) {
         const { data: sellerData } = await supabase
           .from('profiles')
@@ -120,7 +127,6 @@ export default function ProductDetailPage() {
 
         setSeller(sellerData);
 
-        // Satıcının aktif ilanları
         const { data: sellerProducts } = await supabase
           .from('products')
           .select('id')
@@ -131,7 +137,6 @@ export default function ProductDetailPage() {
 
         setSellerProductCount(sellerIds.length);
 
-        // Satıcının ilanlarına yapılan değerlendirmeler
         if (sellerIds.length > 0) {
           const { data: sellerComments } = await supabase
             .from('product_comments')
@@ -152,7 +157,7 @@ export default function ProductDetailPage() {
         }
       }
 
-      // BENZER İLANLAR: AYNI OYUN VE KATEGORİ
+      // BENZER İLANLAR
       let similarQuery = supabase
         .from('products')
         .select('*')
@@ -168,7 +173,7 @@ export default function ProductDetailPage() {
 
       setSimilar((similarData || []) as Product[]);
 
-      // ÜRÜN YORUMLARI
+      // YORUMLAR
       const { data: commentData } = await supabase
         .from('product_comments')
         .select('*')
@@ -202,6 +207,7 @@ export default function ProductDetailPage() {
     });
   }
 
+  // SEPETE EKLE
   function addToCart(item: Product) {
     if (cartLoading) return;
 
@@ -220,7 +226,8 @@ export default function ProductDetailPage() {
       );
 
       if (existing) {
-        existing.quantity = Math.max(1, Number(existing.quantity) || 1) + 1;
+        existing.quantity =
+          Math.max(1, Number(existing.quantity) || 1) + 1;
       } else {
         cart.push({
           id: String(item.id),
@@ -234,15 +241,81 @@ export default function ProductDetailPage() {
       localStorage.setItem(CART_KEY, JSON.stringify(cart));
       window.dispatchEvent(new Event('gamefrom-cart-updated'));
 
-      setMessage('✓ Ürün başarıyla sepetine eklendi!');
+      setMessage('Ürün sepetine eklendi!');
     } catch (error) {
-      console.error('Sepet hatası:', error);
+      console.error(error);
       setMessage('Sepete ekleme başarısız oldu.');
     } finally {
       setCartLoading(false);
     }
   }
 
+  // SATICIYLA SOHBET BAŞLAT
+  async function startConversation() {
+    if (!supabase || !product || messageStarting) return;
+
+    setMessageStarting(true);
+    setMessage('');
+
+    try {
+      const { data: authData, error: authError } =
+        await supabase.auth.getUser();
+
+      if (authError || !authData.user) {
+        router.push('/login');
+        return;
+      }
+
+      const currentUser = authData.user.id;
+
+      if (currentUser === product.seller_id) {
+        setMessage('Kendi ilanına mesaj gönderemezsin.');
+        return;
+      }
+
+      // ÖNCE MEVCUT SOHBETİ ARA
+      const { data: existing, error: findError } = await supabase
+        .from('conversations')
+        .select('id')
+        .eq('product_id', product.id)
+        .eq('buyer_id', currentUser)
+        .maybeSingle();
+
+      if (findError) throw findError;
+
+      if (existing) {
+        router.push(`/messages/${existing.id}`);
+        return;
+      }
+
+      // YENİ SOHBET OLUŞTUR
+      const { data: conversation, error: createError } = await supabase
+        .from('conversations')
+        .insert({
+          product_id: product.id,
+          buyer_id: currentUser,
+          seller_id: product.seller_id
+        })
+        .select('id')
+        .single();
+
+      if (createError) throw createError;
+
+      router.push(`/messages/${conversation.id}`);
+    } catch (error) {
+      console.error('Sohbet başlatma hatası:', error);
+
+      setMessage(
+        error instanceof Error
+          ? 'Sohbet açılamadı: ' + error.message
+          : 'Sohbet açılamadı.'
+      );
+    } finally {
+      setMessageStarting(false);
+    }
+  }
+
+  // YORUM GÖNDER
   async function submitComment() {
     if (!supabase || !product) return;
 
@@ -274,8 +347,7 @@ export default function ProductDetailPage() {
     } else {
       setCommentText('');
       setRating(5);
-      setMessage('Değerlendirmen başarıyla gönderildi!');
-
+      setMessage('Değerlendirmen gönderildi!');
       await loadPage();
     }
 
@@ -294,8 +366,8 @@ export default function ProductDetailPage() {
     return (
       <main className="min-h-screen bg-[#09090f] text-white flex items-center justify-center">
         <div className="text-center">
-          <Gamepad2 size={40} className="mx-auto text-purple-400 mb-4" />
-          <p className="text-gray-400">Ürün yükleniyor...</p>
+          <RefreshCw size={35} className="mx-auto text-purple-400 mb-4 animate-spin" />
+          Ürün yükleniyor...
         </div>
       </main>
     );
@@ -306,9 +378,6 @@ export default function ProductDetailPage() {
       <main className="min-h-screen bg-[#09090f] text-white flex items-center justify-center p-6">
         <div className="text-center">
           <h1 className="text-3xl font-bold mb-3">Ürün bulunamadı</h1>
-          <p className="text-gray-400 mb-6">
-            Bu ilan kaldırılmış veya artık mevcut değil.
-          </p>
           <Link href="/" className="bg-purple-600 px-6 py-3 rounded-xl font-bold">
             Ana sayfaya dön
           </Link>
@@ -320,6 +389,7 @@ export default function ProductDetailPage() {
   const images = getImages(product);
   const currentImage = images[selectedImage];
   const inStock = Number(product.stock) > 0;
+  const isSeller = user?.id === product.seller_id;
 
   return (
     <main className="min-h-screen bg-[#09090f] text-white">
@@ -327,7 +397,7 @@ export default function ProductDetailPage() {
       {/* HEADER */}
       <header className="border-b border-white/10 bg-[#101019]">
         <div className="max-w-7xl mx-auto px-5 py-4 flex items-center justify-between gap-4">
-          <Link href="/" className="flex items-center">
+          <Link href="/">
             <img
               src="/gamefrom-logo.png"
               alt="GameFrom"
@@ -340,10 +410,16 @@ export default function ProductDetailPage() {
               Ana sayfa
             </Link>
             <Link
+              href="/messages"
+              className="text-gray-300 hover:text-white text-sm"
+            >
+              Mesajlarım
+            </Link>
+            <Link
               href="/cart"
               className="bg-purple-600 hover:bg-purple-500 px-4 py-3 rounded-xl font-bold text-sm flex gap-2 items-center"
             >
-              <ShoppingCart size={17} />
+              <ShoppingCart size={18} />
               Sepetim
             </Link>
           </div>
@@ -352,16 +428,13 @@ export default function ProductDetailPage() {
 
       <div className="max-w-7xl mx-auto px-5 py-8">
 
-        {/* BREADCRUMB */}
-        <div className="text-sm text-gray-500 mb-7 flex flex-wrap gap-2">
-          <Link href="/" className="hover:text-purple-400">Ana sayfa</Link>
-          <span>/</span>
-          <Link href="/search" className="hover:text-purple-400">
-            {product.game || 'Oyunlar'}
-          </Link>
-          <span>/</span>
-          <span className="text-gray-300">{product.title}</span>
-        </div>
+        <Link
+          href="/"
+          className="inline-flex items-center gap-2 text-gray-400 hover:text-white text-sm mb-8"
+        >
+          <ArrowLeft size={17} />
+          Ana sayfaya dön
+        </Link>
 
         {message && (
           <div className="mb-5 rounded-xl border border-purple-500/30 bg-purple-500/10 px-4 py-3 text-purple-200">
@@ -453,43 +526,37 @@ export default function ProductDetailPage() {
             <div className="mb-6">
               <p className="text-gray-400 text-sm mb-3">Satıcı bilgileri</p>
 
-              {product.seller_id ? (
-                <Link
-                  href={`/seller/${product.seller_id}`}
-                  className="flex items-center gap-4 bg-[#20202d] rounded-2xl p-5 border border-white/10 hover:border-purple-500 transition"
-                >
-                  <div className="w-14 h-14 shrink-0 rounded-full bg-purple-600 flex items-center justify-center text-2xl font-black">
-                    {(seller?.username || 'S').charAt(0).toUpperCase()}
-                  </div>
-
-                  <div className="flex-1 min-w-0">
-                    <p className="font-black text-lg">
-                      {seller?.username || 'GameFrom Satıcısı'}
-                    </p>
-
-                    <p className="text-yellow-400 text-sm mt-1">
-                      {sellerRating > 0
-                        ? `★ ${sellerRating.toFixed(1)}`
-                        : 'Henüz puan yok'}
-                      <span className="text-gray-500 ml-2">
-                        ({sellerReviewCount} değerlendirme)
-                      </span>
-                    </p>
-
-                    <p className="text-xs text-gray-400 mt-1">
-                      {sellerProductCount} aktif ilan
-                    </p>
-                  </div>
-
-                  <span className="text-purple-300 text-xs font-bold whitespace-nowrap">
-                    Profili gör →
-                  </span>
-                </Link>
-              ) : (
-                <div className="bg-[#20202d] rounded-2xl p-4">
-                  Satıcı bilgisi bulunamadı.
+              <Link
+                href={`/seller/${product.seller_id}`}
+                className="flex items-center gap-4 bg-[#20202d] rounded-2xl p-5 border border-white/10 hover:border-purple-500 transition"
+              >
+                <div className="w-14 h-14 shrink-0 rounded-full bg-purple-600 flex items-center justify-center text-2xl font-black">
+                  {(seller?.username || 'S').charAt(0).toUpperCase()}
                 </div>
-              )}
+
+                <div className="flex-1 min-w-0">
+                  <p className="font-black text-lg">
+                    {seller?.username || 'GameFrom Satıcısı'}
+                  </p>
+
+                  <p className="text-yellow-400 text-sm mt-1">
+                    {sellerRating > 0
+                      ? `★ ${sellerRating.toFixed(1)}`
+                      : 'Henüz puan yok'}
+                    <span className="text-gray-500 ml-2">
+                      ({sellerReviewCount} değerlendirme)
+                    </span>
+                  </p>
+
+                  <p className="text-xs text-gray-400 mt-1">
+                    {sellerProductCount} aktif ilan
+                  </p>
+                </div>
+
+                <span className="text-purple-300 text-xs font-bold whitespace-nowrap">
+                  Profili gör →
+                </span>
+              </Link>
             </div>
 
             {/* STOK */}
@@ -520,6 +587,20 @@ export default function ProductDetailPage() {
             >
               SEPETİME GİT
             </button>
+
+            {/* MESAJ GÖNDER */}
+            {!isSeller && (
+              <button
+                onClick={startConversation}
+                disabled={messageStarting}
+                className="w-full mt-3 bg-[#252536] hover:bg-[#34344a] border border-purple-500/40 rounded-2xl py-4 font-bold flex items-center justify-center gap-3 transition disabled:opacity-50"
+              >
+                <MessageCircle size={21} />
+                {messageStarting
+                  ? 'SOHBET AÇILIYOR...'
+                  : 'SATICIYA MESAJ GÖNDER'}
+              </button>
+            )}
 
             <div className="flex items-center justify-center gap-2 text-xs text-gray-500 mt-5">
               <ShieldCheck size={16} className="text-purple-400" />
@@ -714,6 +795,7 @@ export default function ProductDetailPage() {
         <footer className="text-center text-gray-600 text-xs py-12">
           © 2026 GameFrom. Tüm hakları saklıdır.
         </footer>
+
       </div>
     </main>
   );
