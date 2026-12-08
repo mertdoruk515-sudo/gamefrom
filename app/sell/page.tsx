@@ -2,6 +2,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import type { ChangeEvent, FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { supabase } from '../../lib/supabase';
@@ -9,17 +10,23 @@ import { supabase } from '../../lib/supabase';
 const GAMES = [
   'PUBG Mobile',
   'Valorant',
-  'CS2',
-  'Fortnite',
-  'Minecraft',
+  'Counter-Strike 2',
   'League of Legends',
+  'Fortnite',
   'Roblox',
+  'Mobile Legends',
   'Call of Duty',
   'Free Fire',
-  'Mobile Legends',
   'GTA V',
+  'Minecraft',
   'EA SPORTS FC',
   'Diğer',
+];
+
+const CATEGORIES = [
+  'Oyun Parası',
+  'Oyun Hesapları',
+  'Skin & Item',
 ];
 
 export default function SellPage() {
@@ -35,6 +42,7 @@ export default function SellPage() {
   const [previews, setPreviews] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
+  const [messageType, setMessageType] = useState<'success' | 'error'>('success');
 
   const numericPrice = Number(price);
   const commission = numericPrice > 0 ? numericPrice * 0.05 : 0;
@@ -52,8 +60,8 @@ export default function SellPage() {
       return;
     }
 
-    supabase.auth.getUser().then(({ data }) => {
-      if (!data.user) router.replace('/login');
+    supabase.auth.getUser().then(({ data, error }) => {
+      if (error || !data.user) router.replace('/login');
     });
   }, [router]);
 
@@ -61,68 +69,69 @@ export default function SellPage() {
     const urls = images.map((file) => URL.createObjectURL(file));
     setPreviews(urls);
 
-    return () => urls.forEach((url) => URL.revokeObjectURL(url));
+    return () => {
+      urls.forEach((url) => URL.revokeObjectURL(url));
+    };
   }, [images]);
 
-  function handleImages(e: React.ChangeEvent<HTMLInputElement>) {
+  function showMessage(text: string, type: 'success' | 'error' = 'error') {
+    setMessage(text);
+    setMessageType(type);
+  }
+
+  function handleImages(e: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files || []);
 
     if (files.length > 5) {
-      setMessage('En fazla 5 fotoğraf seçebilirsin.');
+      showMessage('En fazla 5 fotoğraf seçebilirsin.');
       e.target.value = '';
       return;
     }
 
-    const valid = files.every((file) =>
-      ['image/jpeg', 'image/png', 'image/webp'].includes(file.type)
-    );
+    const validTypes = ['image/jpeg', 'image/png', 'image/webp'];
 
-    if (!valid) {
-      setMessage('Sadece JPG, PNG veya WEBP fotoğrafları yükleyebilirsin.');
+    if (files.some((file) => !validTypes.includes(file.type))) {
+      showMessage('Sadece JPG, PNG veya WEBP fotoğrafları yükleyebilirsin.');
       e.target.value = '';
       return;
     }
 
     if (files.some((file) => file.size > 5 * 1024 * 1024)) {
-      setMessage('Her fotoğraf en fazla 5 MB olabilir.');
+      showMessage('Her fotoğraf en fazla 5 MB olabilir.');
       e.target.value = '';
       return;
     }
 
     setMessage('');
     setImages(files);
+    e.target.value = '';
   }
 
-  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
     if (!supabase) {
-      setMessage('Bağlantı hatası. Lütfen tekrar deneyin.');
+      showMessage('Supabase bağlantısı kurulamadı.');
       return;
     }
 
     if (!title.trim() || !description.trim()) {
-      setMessage('Başlık ve açıklama alanlarını doldur.');
+      showMessage('Başlık ve açıklama alanlarını doldur.');
       return;
     }
 
-    if (!game) {
-      setMessage('Lütfen bir oyun seç.');
+    if (!game || !category) {
+      showMessage('Oyun ve kategori seçmelisin.');
       return;
     }
 
     if (!Number.isFinite(numericPrice) || numericPrice <= 0) {
-      setMessage('Lütfen geçerli bir satış fiyatı gir.');
+      showMessage('Geçerli bir satış fiyatı gir.');
       return;
     }
 
-    if (!Number.isInteger(Number(stock)) || Number(stock) < 1) {
-      setMessage('Stok adedi en az 1 olmalı.');
-      return;
-    }
-
-    if (images.length === 0) {
-      setMessage('Lütfen en az bir ürün fotoğrafı ekle.');
+    if (!Number.isInteger(Number(stock)) || Number(stock) < 0) {
+      showMessage('Stok sıfır veya daha büyük tam sayı olmalı.');
       return;
     }
 
@@ -130,8 +139,10 @@ export default function SellPage() {
     setMessage('');
 
     try {
-      const { data: { user }, error: authError } =
-        await supabase.auth.getUser();
+      const {
+        data: { user },
+        error: authError,
+      } = await supabase.auth.getUser();
 
       if (authError) throw authError;
 
@@ -162,7 +173,7 @@ export default function SellPage() {
         imageUrls.push(data.publicUrl);
       }
 
-      const { data: newProduct, error } = await supabase
+      const { data: product, error: insertError } = await supabase
         .from('products')
         .insert({
           seller_id: user.id,
@@ -179,9 +190,9 @@ export default function SellPage() {
         .select('id')
         .single();
 
-      if (error) throw error;
+      if (insertError) throw insertError;
 
-      setMessage('İlanın başarıyla yayınlandı!');
+      showMessage('İlanın başarıyla yayınlandı!', 'success');
 
       setTitle('');
       setDescription('');
@@ -191,18 +202,18 @@ export default function SellPage() {
       setStock('1');
       setImages([]);
 
-      if (newProduct?.id) {
+      if (product?.id) {
         setTimeout(() => {
-          router.push(`/product/${newProduct.id}`);
+          router.push(`/product/${product.id}`);
           router.refresh();
         }, 1200);
       }
     } catch (error) {
       console.error('İlan oluşturma hatası:', error);
 
-      setMessage(
-        'Hata: ' +
-          (error instanceof Error ? error.message : 'Bir sorun oluştu.')
+      showMessage(
+        'İlan oluşturulamadı: ' +
+          (error instanceof Error ? error.message : 'Bilinmeyen hata.')
       );
     } finally {
       setLoading(false);
@@ -214,10 +225,37 @@ export default function SellPage() {
       <div className="sellContainer">
 
         <header className="sellHeader">
-          <Link href="/" className="logo">
+          <Link
+            href="/"
+            aria-label="GameFrom ana sayfa"
+            className="sellBrand"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'flex-start',
+              width: '110px',
+              height: '44px',
+              minWidth: '110px',
+              maxWidth: '110px',
+              overflow: 'hidden',
+              flex: '0 0 110px',
+            }}
+          >
             <img
               src="/gamefrom-logo.png"
               alt="GameFrom"
+              width={110}
+              height={36}
+              style={{
+                display: 'block',
+                width: '110px',
+                height: '36px',
+                minWidth: '110px',
+                maxWidth: '110px',
+                maxHeight: '36px',
+                objectFit: 'contain',
+                objectPosition: 'left center',
+              }}
             />
           </Link>
 
@@ -226,20 +264,19 @@ export default function SellPage() {
           </Link>
         </header>
 
-        <div className="intro">
+        <section className="intro">
           <div className="eyebrow">GAMEFROM SATICI MERKEZİ</div>
-
           <h1>
             Yeni ilanını <span>yayınla.</span>
           </h1>
-
           <p>
             Ürününü oyuncularla buluştur. Bilgileri doldur,
             görsellerini ekle ve satışa hazırlan.
           </p>
-        </div>
+        </section>
 
         <div className="contentGrid">
+
           <form className="sellCard" onSubmit={handleSubmit}>
 
             <div className="sectionTitle">
@@ -268,9 +305,9 @@ export default function SellPage() {
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
               >
-                <option>Oyun Parası</option>
-                <option>Oyun Hesapları</option>
-                <option>Skin & Item</option>
+                {CATEGORIES.map((item) => (
+                  <option key={item} value={item}>{item}</option>
+                ))}
               </select>
               <small>Ürününe en uygun kategoriyi seç.</small>
             </div>
@@ -283,14 +320,10 @@ export default function SellPage() {
                 required
               >
                 {GAMES.map((item) => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
+                  <option key={item} value={item}>{item}</option>
                 ))}
               </select>
-              <small>
-                İlanının ait olduğu oyunu seç. Alıcılar oyun filtresini kullanabilecek.
-              </small>
+              <small>İlanının ait olduğu oyunu seç. Alıcılar oyun filtresini kullanabilecek.</small>
             </div>
 
             <div className="field">
@@ -335,7 +368,7 @@ export default function SellPage() {
                 <label>STOK ADEDİ</label>
                 <input
                   type="number"
-                  min="1"
+                  min="0"
                   step="1"
                   value={stock}
                   onChange={(e) => setStock(e.target.value)}
@@ -379,7 +412,6 @@ export default function SellPage() {
                 onChange={handleImages}
                 hidden
               />
-
               <div className="uploadIcon">＋</div>
               <strong>Fotoğraf seçmek için tıkla</strong>
               <span>JPG, PNG veya WEBP · En fazla 5 fotoğraf · Her biri 5 MB</span>
@@ -389,10 +421,7 @@ export default function SellPage() {
               <div className="previewGrid">
                 {previews.map((src, index) => (
                   <div className="previewItem" key={src}>
-                    <img
-                      src={src}
-                      alt={`Ürün fotoğrafı ${index + 1}`}
-                    />
+                    <img src={src} alt={`Ürün fotoğrafı ${index + 1}`} />
 
                     <button
                       type="button"
@@ -419,13 +448,7 @@ export default function SellPage() {
             </div>
 
             {message && (
-              <div
-                className={
-                  message.startsWith('Hata:')
-                    ? 'message error'
-                    : 'message'
-                }
-              >
+              <div className={`message ${messageType}`}>
                 {message}
               </div>
             )}
@@ -435,9 +458,7 @@ export default function SellPage() {
               type="submit"
               disabled={loading}
             >
-              {loading
-                ? 'İlanın gönderiliyor...'
-                : 'İlanı Yayına Gönder →'}
+              {loading ? 'İlanın gönderiliyor...' : 'İlanı Yayına Gönder →'}
             </button>
 
             <p className="secureText">
@@ -446,6 +467,7 @@ export default function SellPage() {
           </form>
 
           <aside className="sidePanel">
+
             <div className="sideCard">
               <div className="sideIcon">✦</div>
 
@@ -486,6 +508,7 @@ export default function SellPage() {
               <h3>Oyuncuların pazaryeri.</h3>
               <p>İlanını oluştur, oyuncularla buluş.</p>
             </div>
+
           </aside>
         </div>
       </div>
@@ -504,29 +527,16 @@ export default function SellPage() {
         }
 
         .sellHeader {
-          height: 82px;
+          height: 65px;
           display: flex;
           align-items: center;
           justify-content: space-between;
           border-bottom: 1px solid #242233;
         }
 
-        .logo {
-          display: flex;
-          align-items: center;
-          width: 175px;
-          height: 58px;
-          flex-shrink: 0;
-          overflow: hidden;
-        }
-
-        .logo img {
-          display: block;
-          width: 175px;
-          height: 52px;
-          max-width: 100%;
-          object-fit: contain;
-          object-position: left center;
+        .sellBrand {
+          text-decoration: none;
+          line-height: 0;
         }
 
         .backLink {
@@ -540,7 +550,7 @@ export default function SellPage() {
         }
 
         .intro {
-          padding: 55px 0 35px;
+          padding: 45px 0 30px;
         }
 
         .eyebrow {
@@ -573,7 +583,7 @@ export default function SellPage() {
 
         .contentGrid {
           display: grid;
-          grid-template-columns: minmax(0, 1fr) 310px;
+          grid-template-columns: minmax(0, 1fr) 290px;
           gap: 22px;
           align-items: start;
         }
@@ -587,7 +597,7 @@ export default function SellPage() {
         }
 
         .sellCard {
-          padding: 30px;
+          padding: 28px;
         }
 
         .sectionTitle {
@@ -728,7 +738,7 @@ export default function SellPage() {
         }
 
         .uploadArea {
-          min-height: 155px;
+          min-height: 145px;
           border: 1px dashed #66518f;
           background: #171322;
           border-radius: 13px;
@@ -823,18 +833,22 @@ export default function SellPage() {
 
         .message {
           padding: 13px;
-          background: #17291f;
-          border: 1px solid #285c3b;
-          color: #a5e5b9;
           border-radius: 9px;
           font-size: 13px;
           margin-top: 20px;
           line-height: 1.5;
+          overflow-wrap: anywhere;
+        }
+
+        .message.success {
+          background: #17291f;
+          border: 1px solid #285c3b;
+          color: #a5e5b9;
         }
 
         .message.error {
           background: #2b171d;
-          border-color: #713343;
+          border: 1px solid #713343;
           color: #ffb3c1;
         }
 
@@ -983,11 +997,6 @@ export default function SellPage() {
 
           .previewGrid {
             grid-template-columns: repeat(2, minmax(0, 1fr));
-          }
-
-          .logo,
-          .logo img {
-            width: 145px;
           }
         }
       `}</style>
