@@ -1,21 +1,10 @@
 
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { supabase } from '../../lib/supabase';
-
-function createSecurityCode() {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let code = '';
-
-  for (let i = 0; i < 5; i++) {
-    code += chars[Math.floor(Math.random() * chars.length)];
-  }
-
-  return code;
-}
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -23,59 +12,44 @@ export default function RegisterPage() {
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [securityCode, setSecurityCode] = useState('');
-  const [enteredCode, setEnteredCode] = useState('');
+  const [passwordAgain, setPasswordAgain] = useState('');
   const [accepted, setAccepted] = useState(false);
+  const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
-
-  useEffect(() => {
-    setSecurityCode(createSecurityCode());
-  }, []);
 
   async function handleRegister(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setError('');
-    setSuccess('');
+    setMessage('');
 
     if (!supabase) {
-      setError('Bağlantı kurulamadı. Lütfen daha sonra tekrar deneyin.');
+      setMessage('Bağlantı hatası. Lütfen daha sonra tekrar dene.');
       return;
     }
 
-    if (username.trim().length < 3) {
-      setError('Kullanıcı adı en az 3 karakter olmalıdır.');
+    if (username.trim().length < 3 || username.trim().length > 24) {
+      setMessage('Kullanıcı adı 3-24 karakter arasında olmalıdır.');
       return;
     }
 
-    if (password.length < 8) {
-      setError('Şifreniz en az 8 karakter olmalıdır.');
+    if (password.length < 6) {
+      setMessage('Şifren en az 6 karakter olmalıdır.');
       return;
     }
 
-    if (password !== confirmPassword) {
-      setError('Girdiğiniz şifreler eşleşmiyor.');
-      return;
-    }
-
-    if (enteredCode.trim().toUpperCase() !== securityCode) {
-      setError('Güvenlik kodu yanlış. Yeni kod oluşturuldu.');
-      setSecurityCode(createSecurityCode());
-      setEnteredCode('');
+    if (password !== passwordAgain) {
+      setMessage('Şifreler birbiriyle eşleşmiyor.');
       return;
     }
 
     if (!accepted) {
-      setError('Devam etmek için sözleşmeleri kabul etmelisiniz.');
+      setMessage('Devam etmek için koşulları kabul etmelisin.');
       return;
     }
 
     setLoading(true);
 
     try {
-      const { data, error: signupError } = await supabase.auth.signUp({
+      const { data, error } = await supabase.auth.signUp({
         email: email.trim(),
         password,
         options: {
@@ -85,806 +59,204 @@ export default function RegisterPage() {
         },
       });
 
-      if (signupError) throw signupError;
+      if (error) {
+        setMessage(error.message);
+        setLoading(false);
+        return;
+      }
 
       if (data.session) {
-        setSuccess('Hesabınız oluşturuldu! Yönlendiriliyorsunuz...');
         router.push('/');
         router.refresh();
-      } else {
-        setSuccess(
-          'Kayıt isteğiniz alındı. E-posta adresinize gelen doğrulama bağlantısını kontrol edin.'
-        );
+        return;
       }
-    } catch (err: unknown) {
-      setError(
-        err instanceof Error ? err.message : 'Kayıt oluşturulamadı.'
+
+      setMessage(
+        'Hesabın oluşturuldu! E-posta adresine gönderilen doğrulama bağlantısına tıklayarak hesabını aktifleştir.'
       );
-      setSecurityCode(createSecurityCode());
-      setEnteredCode('');
-    } finally {
+      setLoading(false);
+    } catch {
+      setMessage('Bir bağlantı hatası oluştu. Tekrar dene.');
       setLoading(false);
     }
   }
 
-  async function handleGoogleRegister() {
-    setError('');
-
-    if (!supabase) {
-      setError('Bağlantı kurulamadı.');
-      return;
-    }
-
-    if (!accepted) {
-      setError('Devam etmek için sözleşmeleri kabul etmelisiniz.');
-      return;
-    }
-
-    try {
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: 'google',
-        options: {
-          redirectTo: `${window.location.origin}/`,
-        },
-      });
-
-      if (error) throw error;
-    } catch (err: unknown) {
-      setError(
-        err instanceof Error ? err.message : 'Google ile kayıt yapılamadı.'
-      );
-    }
-  }
-
   return (
-    <main className="register-page">
-      <div className="background-overlay" />
+    <main className="min-h-screen bg-[#09090f] text-white flex flex-col">
 
-      <header className="topbar">
-        <Link href="/" className="logo">
-          <span className="logo-mark">GF</span>
-          <span className="logo-name">
-            Game<span>From</span>
-          </span>
+      <header className="h-20 border-b border-white/[0.08] flex items-center px-6 md:px-12">
+        <Link href="/" className="inline-flex items-center">
+          <img
+            src="/gamefrom-logo.png"
+            alt="GameFrom"
+            className="w-[165px] h-auto object-contain"
+          />
         </Link>
 
-        <div className="top-actions">
-          <span className="top-question">Zaten hesabın var mı?</span>
-          <Link href="/login" className="top-login">
-            GİRİŞ YAP
-            <span> →</span>
+        <div className="ml-auto text-sm text-gray-400">
+          Zaten hesabın var mı?{' '}
+          <Link href="/login" className="text-purple-400 font-bold hover:text-purple-300">
+            Giriş Yap
           </Link>
         </div>
       </header>
 
-      <section className="register-content">
-        <div className="intro">
-          <div className="eyebrow">
-            <span className="live-dot" />
-            GAMEFROM'A KATIL
+      <section className="flex-1 flex items-center justify-center px-5 py-12">
+
+        <div className="w-full max-w-[480px]">
+
+          <div className="text-center mb-8">
+            <div className="inline-flex items-center gap-2 bg-purple-500/10 border border-purple-500/20 rounded-full px-4 py-2 text-purple-300 text-xs font-bold tracking-wider mb-5">
+              <span className="w-2 h-2 rounded-full bg-purple-400" />
+              GAMEFROM TOPLULUĞU
+            </div>
+
+            <h1 className="text-3xl md:text-4xl font-black mb-3">
+              Hesap Oluştur
+            </h1>
+
+            <p className="text-gray-400 text-sm">
+              GameFrom dünyasına katıl, oyun pazarını keşfet.
+            </p>
           </div>
 
-          <h1>
-            Oyununun
-            <br />
-            <span>yeni pazarı</span>
-            <br />
-            burada başlıyor.
-          </h1>
+          <div className="bg-[#12111b] border border-white/[0.09] rounded-2xl p-6 md:p-9 shadow-2xl">
 
-          <p>
-            GameFrom topluluğuna katıl. Oyun hesaplarını,
-            oyun paralarını ve özel oyun ürünlerini keşfet.
-            Kendi ilanlarını oluşturmak için hesabını hazırla.
+            <div className="flex justify-center mb-7">
+              <img
+                src="/gamefrom-logo.png"
+                alt="GameFrom"
+                className="w-[190px] h-auto object-contain"
+              />
+            </div>
+
+            <form onSubmit={handleRegister} className="space-y-5">
+
+              <div>
+                <label className="block text-sm font-semibold mb-2">
+                  Kullanıcı adı
+                </label>
+
+                <input
+                  type="text"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder="Kullanıcı adını gir"
+                  minLength={3}
+                  maxLength={24}
+                  required
+                  autoComplete="username"
+                  className="w-full h-12 px-4 rounded-xl bg-[#1c1a27] border border-white/10 outline-none focus:border-purple-500 transition text-white placeholder:text-gray-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold mb-2">
+                  E-posta adresi
+                </label>
+
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="ornek@email.com"
+                  required
+                  autoComplete="email"
+                  className="w-full h-12 px-4 rounded-xl bg-[#1c1a27] border border-white/10 outline-none focus:border-purple-500 transition text-white placeholder:text-gray-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold mb-2">
+                  Şifre
+                </label>
+
+                <input
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="En az 6 karakter"
+                  minLength={6}
+                  required
+                  autoComplete="new-password"
+                  className="w-full h-12 px-4 rounded-xl bg-[#1c1a27] border border-white/10 outline-none focus:border-purple-500 transition text-white placeholder:text-gray-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold mb-2">
+                  Şifre tekrar
+                </label>
+
+                <input
+                  type="password"
+                  value={passwordAgain}
+                  onChange={(e) => setPasswordAgain(e.target.value)}
+                  placeholder="Şifreni tekrar gir"
+                  required
+                  autoComplete="new-password"
+                  className="w-full h-12 px-4 rounded-xl bg-[#1c1a27] border border-white/10 outline-none focus:border-purple-500 transition text-white placeholder:text-gray-500"
+                />
+              </div>
+
+              <label className="flex items-start gap-3 text-sm text-gray-400 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={accepted}
+                  onChange={(e) => setAccepted(e.target.checked)}
+                  className="mt-1 accent-purple-500"
+                />
+
+                <span>
+                  <Link href="/terms" className="text-purple-400 hover:underline">
+                    Kullanım koşullarını
+                  </Link>
+                  {' '}ve{' '}
+                  <Link href="/privacy" className="text-purple-400 hover:underline">
+                    gizlilik politikasını
+                  </Link>
+                  {' '}okudum ve kabul ediyorum.
+                  {' '}
+                  <Link href="/kvkk" className="text-purple-400 hover:underline">
+                    KVKK
+                  </Link>
+                </span>
+              </label>
+
+              {message && (
+                <div className="rounded-xl border border-purple-500/20 bg-purple-500/10 p-4 text-sm text-purple-200 leading-relaxed">
+                  {message}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full h-13 min-h-[52px] rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white font-bold transition shadow-lg shadow-purple-900/20"
+              >
+                {loading ? 'Hesap oluşturuluyor...' : 'Hesap Oluştur →'}
+              </button>
+
+            </form>
+
+            <div className="mt-7 pt-6 border-t border-white/[0.08] text-center text-sm text-gray-400">
+              Zaten GameFrom hesabın var mı?{' '}
+              <Link
+                href="/login"
+                className="text-purple-400 font-bold hover:text-purple-300"
+              >
+                Giriş Yap
+              </Link>
+            </div>
+
+          </div>
+
+          <p className="text-center text-xs text-gray-600 mt-7">
+            © 2026 GameFrom. Tüm hakları saklıdır.
           </p>
 
-          <div className="features">
-            <div className="feature">
-              <span className="feature-icon">✦</span>
-              <div>
-                <strong>Ücretsiz hesap oluştur</strong>
-                <small>Hemen topluluğa katıl.</small>
-              </div>
-            </div>
-
-            <div className="feature">
-              <span className="feature-icon">◇</span>
-              <div>
-                <strong>İlanlarını keşfet ve oluştur</strong>
-                <small>Oyun ürünlerini tek yerde bul.</small>
-              </div>
-            </div>
-
-            <div className="feature">
-              <span className="feature-icon">⚡</span>
-              <div>
-                <strong>Oyun dünyasına katıl</strong>
-                <small>GameFrom ile yeni bir deneyim yaşa.</small>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="register-card">
-          <div className="card-heading">
-            <div className="card-icon">GF</div>
-            <div className="card-label">GAMEFROM HESABI</div>
-            <h2>Aramıza katıl!</h2>
-            <p>Hesabını oluşturmak sadece birkaç dakika.</p>
-          </div>
-
-          <form onSubmit={handleRegister}>
-            <label>Kullanıcı adı</label>
-            <input
-              type="text"
-              placeholder="Kullanıcı adınızı yazın"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              minLength={3}
-              maxLength={24}
-              required
-            />
-
-            <label>E-posta adresi</label>
-            <input
-              type="email"
-              placeholder="ornek@mail.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
-
-            <label>Şifre</label>
-            <input
-              type="password"
-              placeholder="En az 8 karakter"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              minLength={8}
-              required
-            />
-
-            <label>Şifreyi tekrar gir</label>
-            <input
-              type="password"
-              placeholder="Şifrenizi tekrar yazın"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              required
-            />
-
-            <label className="security-label">Güvenlik kontrolü</label>
-
-            <div className="captcha-row">
-              <div className="captcha-code">{securityCode}</div>
-              <button
-                type="button"
-                className="refresh-code"
-                onClick={() => {
-                  setSecurityCode(createSecurityCode());
-                  setEnteredCode('');
-                }}
-                aria-label="Yeni güvenlik kodu oluştur"
-              >
-                ↻
-              </button>
-            </div>
-
-            <input
-              type="text"
-              placeholder="Yukarıdaki 5 karakteri yazın"
-              value={enteredCode}
-              onChange={(e) => setEnteredCode(e.target.value)}
-              maxLength={5}
-              autoComplete="off"
-              required
-            />
-
-            <label className="terms">
-              <input
-                type="checkbox"
-                checked={accepted}
-                onChange={(e) => setAccepted(e.target.checked)}
-              />
-              <span>
-                <Link href="/terms" target="_blank">Kullanım Şartları</Link>
-                {' '}ve{' '}
-                <Link href="/privacy" target="_blank">Gizlilik Politikası</Link>
-                {' '}ile{' '}
-                <Link href="/kvkk" target="_blank">KVKK Aydınlatma Metni</Link>
-                'ni okudum ve kabul ediyorum.
-              </span>
-            </label>
-
-            {error && <div className="message error">{error}</div>}
-            {success && <div className="message success">{success}</div>}
-
-            <button
-              type="submit"
-              className="register-button"
-              disabled={loading}
-            >
-              {loading ? 'HESAP OLUŞTURULUYOR...' : 'ÜCRETSİZ HESAP OLUŞTUR'}
-              <span> →</span>
-            </button>
-          </form>
-
-          <div className="or-divider">
-            <span />
-            <small>VEYA</small>
-            <span />
-          </div>
-
-          <button
-            type="button"
-            className="google-button"
-            onClick={handleGoogleRegister}
-          >
-            <span className="google-g">G</span>
-            Google ile devam et
-          </button>
-
-          <div className="login-bottom">
-            Zaten hesabın var mı?
-            <Link href="/login">Giriş yap</Link>
-          </div>
         </div>
       </section>
-
-      <footer className="footer">
-        <span>© 2026 GameFrom. Tüm hakları saklıdır.</span>
-        <nav>
-          <Link href="/privacy">Gizlilik</Link>
-          <Link href="/kvkk">KVKK</Link>
-          <Link href="/terms">Kullanım Şartları</Link>
-          <Link href="/cookies">Çerez Politikası</Link>
-        </nav>
-      </footer>
-
-      <style jsx>{`
-        * {
-          box-sizing: border-box;
-        }
-
-        .register-page {
-          min-height: 100vh;
-          position: relative;
-          overflow: hidden;
-          background: #080711 url('/gamefrom-login-hero.png') center/cover no-repeat;
-          color: white;
-          font-family: Arial, Helvetica, sans-serif;
-          display: flex;
-          flex-direction: column;
-        }
-
-        .background-overlay {
-          position: absolute;
-          inset: 0;
-          background:
-            linear-gradient(90deg, rgba(8,7,17,.97) 0%, rgba(8,7,17,.88) 45%, rgba(8,7,17,.72) 100%),
-            linear-gradient(0deg, #080711 0%, transparent 35%);
-        }
-
-        .topbar, .register-content, .footer {
-          position: relative;
-          z-index: 1;
-        }
-
-        .topbar {
-          width: 100%;
-          padding: 25px 6%;
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          border-bottom: 1px solid rgba(255,255,255,.08);
-        }
-
-        .logo {
-          display: flex;
-          align-items: center;
-          gap: 11px;
-          text-decoration: none;
-          color: white;
-        }
-
-        .logo-mark {
-          width: 43px;
-          height: 43px;
-          display: grid;
-          place-items: center;
-          border-radius: 13px;
-          background: linear-gradient(135deg,#a855f7,#6d28d9);
-          box-shadow: 0 0 25px rgba(168,85,247,.4);
-          font-size: 17px;
-          font-weight: 900;
-          letter-spacing: -1px;
-        }
-
-        .logo-name {
-          font-size: 25px;
-          font-weight: 900;
-          letter-spacing: -1px;
-        }
-
-        .logo-name span {
-          color: #b47aff;
-        }
-
-        .top-actions {
-          display: flex;
-          align-items: center;
-          gap: 20px;
-        }
-
-        .top-question {
-          color: #c4bfd0;
-          font-size: 13px;
-        }
-
-        .top-login {
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          gap: 8px;
-          padding: 13px 23px;
-          border-radius: 11px;
-          background: rgba(18,14,29,.65);
-          border: 1px solid #a855f7;
-          box-shadow: 0 0 17px rgba(168,85,247,.12);
-          color: #d5b5ff;
-          font-size: 12px;
-          font-weight: 900;
-          letter-spacing: .5px;
-          text-decoration: none;
-          transition: .2s;
-        }
-
-        .top-login:hover {
-          background: rgba(168,85,247,.15);
-          box-shadow: 0 0 25px rgba(168,85,247,.3);
-          transform: translateY(-2px);
-        }
-
-        .register-content {
-          flex: 1;
-          width: 100%;
-          max-width: 1250px;
-          margin: auto;
-          padding: 55px 35px;
-          display: grid;
-          grid-template-columns: 1fr 440px;
-          align-items: center;
-          gap: 80px;
-        }
-
-        .eyebrow {
-          display: inline-flex;
-          align-items: center;
-          gap: 9px;
-          color: #c69aff;
-          font-size: 11px;
-          font-weight: 900;
-          letter-spacing: 2px;
-          margin-bottom: 25px;
-        }
-
-        .live-dot {
-          width: 8px;
-          height: 8px;
-          background: #a855f7;
-          border-radius: 50%;
-          box-shadow: 0 0 12px #a855f7;
-        }
-
-        .intro h1 {
-          font-size: clamp(38px,5vw,65px);
-          line-height: 1.12;
-          letter-spacing: -2.5px;
-          margin: 0 0 23px;
-          font-weight: 900;
-        }
-
-        .intro h1 span {
-          color: #b77aff;
-          text-shadow: 0 0 35px rgba(168,85,247,.3);
-        }
-
-        .intro > p {
-          max-width: 520px;
-          color: #b9b5c6;
-          font-size: 16px;
-          line-height: 1.8;
-        }
-
-        .features {
-          display: grid;
-          gap: 23px;
-          margin-top: 38px;
-        }
-
-        .feature {
-          display: flex;
-          align-items: center;
-          gap: 15px;
-        }
-
-        .feature-icon {
-          width: 43px;
-          height: 43px;
-          display: grid;
-          place-items: center;
-          border-radius: 12px;
-          color: #c69aff;
-          background: rgba(168,85,247,.13);
-          border: 1px solid rgba(168,85,247,.25);
-          font-size: 21px;
-        }
-
-        .feature strong, .feature small {
-          display: block;
-        }
-
-        .feature strong {
-          font-size: 14px;
-          margin-bottom: 5px;
-        }
-
-        .feature small {
-          color: #9993a9;
-          font-size: 12px;
-        }
-
-        .register-card {
-          width: 100%;
-          padding: 34px 38px;
-          border-radius: 23px;
-          background: rgba(17,14,29,.93);
-          border: 1px solid rgba(183,122,255,.24);
-          box-shadow: 0 25px 90px rgba(0,0,0,.5);
-          backdrop-filter: blur(18px);
-        }
-
-        .card-heading {
-          text-align: center;
-          margin-bottom: 24px;
-        }
-
-        .card-icon {
-          width: 46px;
-          height: 46px;
-          display: grid;
-          place-items: center;
-          margin: 0 auto 15px;
-          border-radius: 15px;
-          color: white;
-          font-weight: 900;
-          background: linear-gradient(135deg,#a855f7,#6d28d9);
-          box-shadow: 0 0 25px rgba(168,85,247,.25);
-        }
-
-        .card-label {
-          color: #b77aff;
-          font-size: 10px;
-          font-weight: 900;
-          letter-spacing: 2px;
-          margin-bottom: 9px;
-        }
-
-        .card-heading h2 {
-          font-size: 27px;
-          margin: 0 0 8px;
-          letter-spacing: -.7px;
-        }
-
-        .card-heading p {
-          color: #a8a2b6;
-          font-size: 12px;
-          line-height: 1.6;
-          margin: 0;
-        }
-
-        form > label {
-          display: block;
-          color: #e5e0ed;
-          font-size: 12px;
-          font-weight: 700;
-          margin: 14px 0 8px;
-        }
-
-        form > input {
-          width: 100%;
-          height: 45px;
-          border-radius: 10px;
-          border: 1px solid #393247;
-          outline: none;
-          background: #0d0b17;
-          color: white;
-          padding: 0 14px;
-          font-size: 13px;
-          transition: .2s;
-        }
-
-        form > input:focus {
-          border-color: #a855f7;
-          box-shadow: 0 0 0 3px rgba(168,85,247,.12);
-        }
-
-        form > input::placeholder {
-          color: #716b7e;
-        }
-
-        .security-label {
-          margin-top: 16px !important;
-        }
-
-        .captcha-row {
-          display: flex;
-          gap: 9px;
-          margin-bottom: 9px;
-        }
-
-        .captcha-code {
-          flex: 1;
-          height: 45px;
-          display: grid;
-          place-items: center;
-          border: 1px dashed #a855f7;
-          border-radius: 10px;
-          background: rgba(168,85,247,.1);
-          color: #d8b8ff;
-          font-size: 21px;
-          font-weight: 900;
-          letter-spacing: 9px;
-          text-decoration: line-through;
-          user-select: none;
-        }
-
-        .refresh-code {
-          width: 47px;
-          border-radius: 10px;
-          border: 1px solid #49345e;
-          background: #21172f;
-          color: #c99cff;
-          font-size: 25px;
-          cursor: pointer;
-        }
-
-        .terms {
-          display: flex;
-          align-items: flex-start;
-          gap: 9px;
-          color: #aaa3b8;
-          font-size: 10px;
-          line-height: 1.7;
-          margin: 17px 0 !important;
-          cursor: pointer;
-        }
-
-        .terms input {
-          accent-color: #a855f7;
-          width: 15px;
-          height: 15px;
-          flex-shrink: 0;
-          margin-top: 2px;
-        }
-
-        .terms a {
-          color: #c18aff;
-          text-decoration: none;
-          font-weight: 700;
-        }
-
-        .register-button {
-          width: 100%;
-          height: 50px;
-          border: 1px solid #bd85ff;
-          border-radius: 11px;
-          background: linear-gradient(135deg,#a855f7,#7628dc);
-          color: white;
-          font-weight: 900;
-          font-size: 12px;
-          letter-spacing: .6px;
-          cursor: pointer;
-          box-shadow: 0 7px 25px rgba(151,71,255,.25);
-          transition: .2s;
-        }
-
-        .register-button:hover {
-          transform: translateY(-2px);
-          box-shadow: 0 9px 30px rgba(151,71,255,.45);
-        }
-
-        .register-button:disabled {
-          opacity: .6;
-          cursor: not-allowed;
-          transform: none;
-        }
-
-        .or-divider {
-          display: flex;
-          align-items: center;
-          gap: 13px;
-          margin: 20px 0;
-        }
-
-        .or-divider span {
-          flex: 1;
-          height: 1px;
-          background: #393247;
-        }
-
-        .or-divider small {
-          color: #827b90;
-          font-size: 10px;
-        }
-
-        .google-button {
-          width: 100%;
-          height: 46px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          gap: 12px;
-          border-radius: 10px;
-          border: 1px solid #494253;
-          background: #171321;
-          color: white;
-          font-size: 12px;
-          font-weight: 700;
-          cursor: pointer;
-          transition: .2s;
-        }
-
-        .google-button:hover {
-          border-color: #a855f7;
-          background: #21182f;
-        }
-
-        .google-g {
-          color: white;
-          font-size: 19px;
-          font-weight: 900;
-        }
-
-        .login-bottom {
-          text-align: center;
-          color: #9992a7;
-          font-size: 11px;
-          margin-top: 21px;
-        }
-
-        .login-bottom a {
-          color: #c18aff;
-          font-weight: 800;
-          text-decoration: none;
-          margin-left: 5px;
-        }
-
-        .message {
-          padding: 11px;
-          border-radius: 9px;
-          font-size: 11px;
-          line-height: 1.5;
-          margin: 12px 0;
-          overflow-wrap: anywhere;
-        }
-
-        .error {
-          background: rgba(239,68,68,.1);
-          border: 1px solid rgba(239,68,68,.3);
-          color: #ff9999;
-        }
-
-        .success {
-          background: rgba(34,197,94,.1);
-          border: 1px solid rgba(34,197,94,.3);
-          color: #86efac;
-        }
-
-        .footer {
-          position: relative;
-          z-index: 1;
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          gap: 20px;
-          padding: 22px 6%;
-          border-top: 1px solid rgba(255,255,255,.08);
-          color: #80798e;
-          font-size: 10px;
-        }
-
-        .footer nav {
-          display: flex;
-          gap: 20px;
-          flex-wrap: wrap;
-        }
-
-        .footer a {
-          color: #aaa3b8;
-          text-decoration: none;
-        }
-
-        .footer a:hover {
-          color: #c69aff;
-        }
-
-        @media (max-width: 900px) {
-          .register-content {
-            grid-template-columns: 1fr;
-            max-width: 550px;
-            gap: 30px;
-            padding: 40px 22px;
-          }
-
-          .intro {
-            text-align: center;
-          }
-
-          .intro > p {
-            margin-left: auto;
-            margin-right: auto;
-          }
-
-          .features {
-            display: none;
-          }
-
-          .intro h1 {
-            font-size: 42px;
-          }
-        }
-
-        @media (max-width: 550px) {
-          .topbar {
-            padding: 17px 18px;
-          }
-
-          .logo-mark {
-            width: 37px;
-            height: 37px;
-          }
-
-          .logo-name {
-            font-size: 20px;
-          }
-
-          .top-question {
-            display: none;
-          }
-
-          .top-login {
-            padding: 12px 15px;
-            font-size: 10px;
-          }
-
-          .register-content {
-            padding: 30px 16px;
-          }
-
-          .intro h1 {
-            font-size: 35px;
-          }
-
-          .intro > p {
-            font-size: 13px;
-          }
-
-          .register-card {
-            padding: 25px 20px;
-          }
-
-          .footer {
-            flex-direction: column;
-            text-align: center;
-          }
-
-          .footer nav {
-            justify-content: center;
-            gap: 13px;
-          }
-        }
-      `}</style>
     </main>
   );
 }
