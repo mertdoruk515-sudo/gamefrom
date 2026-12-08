@@ -1,41 +1,27 @@
 
-
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { supabase } from '../../lib/supabase';
-import {
-  UserRound,
-  ShieldCheck,
-  Smartphone,
-  Mail,
-  LockKeyhole,
-  CheckCircle2,
-  AlertCircle,
-  QrCode
-} from 'lucide-react';
+
+type Profile = {
+  username: string | null;
+  role: string | null;
+  created_at: string | null;
+};
 
 export default function ProfilePage() {
   const router = useRouter();
 
   const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
-  const [newPhone, setNewPhone] = useState('');
-  const [phoneCode, setPhoneCode] = useState('');
-  const [phoneStep, setPhoneStep] = useState(false);
-
+  const [username, setUsername] = useState('');
+  const [role, setRole] = useState('Kullanıcı');
+  const [createdAt, setCreatedAt] = useState('');
+  const [mfaEnabled, setMfaEnabled] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [message, setMessage] = useState('');
-  const [error, setError] = useState('');
-
-  const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
-  const [factorId, setFactorId] = useState('');
-  const [challengeId, setChallengeId] = useState('');
-  const [totpCode, setTotpCode] = useState('');
-  const [qrCode, setQrCode] = useState('');
-
-  const [tcStatus] = useState('Henüz doğrulanmadı');
+  const [loggingOut, setLoggingOut] = useState(false);
 
   useEffect(() => {
     async function loadProfile() {
@@ -51,21 +37,33 @@ export default function ProfilePage() {
         return;
       }
 
-      setEmail(data.user.email ?? '');
-      setPhone(data.user.phone ?? '');
+      const user = data.user;
+
+      setEmail(user.email || '');
+      setUsername(
+        user.user_metadata?.username ||
+        user.email?.split('@')[0] ||
+        'Kullanıcı'
+      );
+
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('username, role, created_at')
+        .eq('id', user.id)
+        .maybeSingle();
+
+      if (profile) {
+        const p = profile as Profile;
+        setUsername(p.username || user.user_metadata?.username || user.email?.split('@')[0] || 'Kullanıcı');
+        setRole(p.role || 'Kullanıcı');
+        setCreatedAt(p.created_at || '');
+      }
 
       const { data: factors } = await supabase.auth.mfa.listFactors();
 
-      if (factors) {
-        const activeFactor = factors.totp?.find(
-          (factor) => factor.status === 'verified'
-        );
-
-        if (activeFactor) {
-          setTwoFactorEnabled(true);
-          setFactorId(activeFactor.id);
-        }
-      }
+      setMfaEnabled(
+        !!factors?.totp?.some((factor) => factor.status === 'verified')
+      );
 
       setLoading(false);
     }
@@ -73,440 +71,196 @@ export default function ProfilePage() {
     loadProfile();
   }, [router]);
 
-  async function sendPhoneCode() {
-    setError('');
-    setMessage('');
-
-    if (!supabase) return;
-
-    if (!newPhone.trim()) {
-      setError('Lütfen telefon numaranı gir.');
-      return;
-    }
-
-    const { error } = await supabase.auth.updateUser({
-      phone: newPhone.trim(),
-    });
-
-    if (error) {
-      setError(error.message);
-      return;
-    }
-
-    setPhoneStep(true);
-    setMessage('Doğrulama kodu gönderme isteği oluşturuldu.');
-  }
-
-  async function verifyPhone() {
-    setError('');
-    setMessage('');
-
-    if (!supabase) return;
-
-    const { error } = await supabase.auth.verifyOtp({
-      phone: newPhone.trim(),
-      token: phoneCode.trim(),
-      type: 'phone_change',
-    });
-
-    if (error) {
-      setError(error.message);
-      return;
-    }
-
-    setPhone(newPhone.trim());
-    setPhoneStep(false);
-    setPhoneCode('');
-    setMessage('Telefon numaran başarıyla doğrulandı!');
-  }
-
-  async function startTwoFactor() {
-    setError('');
-    setMessage('');
-
-    if (!supabase) return;
-
-    const { data, error } = await supabase.auth.mfa.enroll({
-      factorType: 'totp',
-      friendlyName: 'GameFrom Güvenlik',
-    });
-
-    if (error) {
-      setError(error.message);
-      return;
-    }
-
-    setFactorId(data.id);
-    setQrCode(data.totp.qr_code);
-
-    setMessage('QR kodu güvenlik uygulamanla tara ve kodu gir.');
-  }
-
-  async function verifyTwoFactor() {
-    setError('');
-    setMessage('');
-
-    if (!supabase || !factorId) return;
-
-    const { data: challenge, error: challengeError } =
-      await supabase.auth.mfa.challenge({
-        factorId,
-      });
-
-    if (challengeError) {
-      setError(challengeError.message);
-      return;
-    }
-
-    setChallengeId(challenge.id);
-
-    const { error } = await supabase.auth.mfa.verify({
-      factorId,
-      challengeId: challenge.id,
-      code: totpCode.trim(),
-    });
-
-    if (error) {
-      setError(error.message);
-      return;
-    }
-
-    setTwoFactorEnabled(true);
-    setQrCode('');
-    setTotpCode('');
-    setMessage('İki faktörlü doğrulama başarıyla etkinleştirildi!');
-  }
-
-  async function disableTwoFactor() {
-    setError('');
-    setMessage('');
-
-    if (!supabase || !factorId) return;
-
-    const { error } = await supabase.auth.mfa.unenroll({
-      factorId,
-    });
-
-    if (error) {
-      setError(error.message);
-      return;
-    }
-
-    setTwoFactorEnabled(false);
-    setFactorId('');
-    setMessage('İki faktörlü doğrulama kapatıldı.');
-  }
-
   async function handleLogout() {
     if (!supabase) return;
 
-    await supabase.auth.signOut();
+    setLoggingOut(true);
+
+    const { error } = await supabase.auth.signOut();
+
+    if (error) {
+      alert('Çıkış yapılamadı: ' + error.message);
+      setLoggingOut(false);
+      return;
+    }
+
     router.replace('/');
+    router.refresh();
   }
 
   if (loading) {
     return (
-      <main className="authPage">
-        Hesap bilgileri yükleniyor...
+      <main className="min-h-screen bg-[#09090f] text-white flex items-center justify-center">
+        Hesabın yükleniyor...
       </main>
     );
   }
 
-  const cardStyle = {
-    background: '#171522',
-    border: '1px solid #302943',
-    borderRadius: '16px',
-    padding: '22px',
-    marginTop: '18px',
-    textAlign: 'left' as const,
-  };
-
-  const inputStyle = {
-    width: '100%',
-    padding: '13px',
-    borderRadius: '9px',
-    border: '1px solid #403653',
-    background: '#0f0d18',
-    color: 'white',
-    marginTop: '8px',
-    marginBottom: '12px',
-    boxSizing: 'border-box' as const,
-  };
-
-  const buttonStyle = {
-    width: '100%',
-    padding: '13px',
-    borderRadius: '9px',
-    border: 'none',
-    background: '#8b5cf6',
-    color: 'white',
-    fontWeight: 700,
-    cursor: 'pointer',
-  };
-
   return (
-    <main
-      className="authPage"
-      style={{ padding: '35px 15px', minHeight: '100vh' }}
-    >
-      <div
-        style={{
-          maxWidth: '650px',
-          width: '100%',
-          margin: '0 auto',
-        }}
-      >
-        <div
-          className="authCard"
-          style={{
-            maxWidth: 'none',
-            width: '100%',
-            boxSizing: 'border-box',
-          }}
-        >
-          <h1 style={{ color: '#a78bfa' }}>GAMEFROM</h1>
-          <h2>Hesap Merkezi</h2>
-          <p>Hesap bilgilerini ve güvenlik ayarlarını yönet.</p>
+    <main className="min-h-screen bg-[#09090f] text-white">
 
-          {message && (
-            <div style={{
-              background: '#123b2b',
-              color: '#86efac',
-              padding: '12px',
-              borderRadius: '9px',
-              marginTop: '15px',
-            }}>
-              <CheckCircle2 size={17} style={{ display: 'inline', marginRight: 7 }} />
-              {message}
-            </div>
-          )}
-
-          {error && (
-            <div style={{
-              background: '#451d28',
-              color: '#fca5a5',
-              padding: '12px',
-              borderRadius: '9px',
-              marginTop: '15px',
-            }}>
-              <AlertCircle size={17} style={{ display: 'inline', marginRight: 7 }} />
-              {error}
-            </div>
-          )}
-
-          <section style={cardStyle}>
-            <h3><UserRound size={19} style={{ display: 'inline', marginRight: 8 }} />Hesap Bilgileri</h3>
-
-            <label>E-posta adresin</label>
-            <input
-              style={inputStyle}
-              type="email"
-              value={email}
-              readOnly
+      <header className="border-b border-white/10 bg-[#11111b]">
+        <div className="max-w-7xl mx-auto px-5 h-20 flex items-center justify-between">
+          <Link href="/">
+            <img
+              src="/gamefrom-logo.png"
+              alt="GameFrom"
+              className="w-[155px] h-auto"
             />
+          </Link>
 
-            <label>Telefon numaran</label>
-            <input
-              style={inputStyle}
-              value={phone || 'Henüz telefon eklenmedi'}
-              readOnly
-            />
+          <div className="flex gap-3">
+            <Link href="/" className="px-4 py-3 rounded-xl bg-white/5 hover:bg-white/10 text-sm">
+              Ana Sayfa
+            </Link>
+            <Link href="/sell" className="px-4 py-3 rounded-xl bg-purple-600 hover:bg-purple-500 text-sm font-bold">
+              + İlan Ver
+            </Link>
+          </div>
+        </div>
+      </header>
 
-            {phone && (
-              <p style={{ color: '#86efac', fontSize: 13 }}>
-                <CheckCircle2 size={15} style={{ display: 'inline', marginRight: 5 }} />
-                Telefon numarası doğrulanmış
-              </p>
-            )}
-          </section>
+      <div className="max-w-7xl mx-auto px-5 py-10">
 
-          <section style={cardStyle}>
-            <h3><Smartphone size={19} style={{ display: 'inline', marginRight: 8 }} />Telefon Doğrulama</h3>
-            <p style={{ color: '#aaa', fontSize: 14 }}>
-              Telefon numaranı ekle ve SMS koduyla doğrula.
+        <div className="mb-9">
+          <p className="text-purple-400 text-xs font-bold tracking-[3px]">
+            GAMEFROM HESABI
+          </p>
+          <h1 className="text-3xl md:text-4xl font-black mt-3">
+            Hesabım
+          </h1>
+          <p className="text-gray-400 mt-2">
+            Hesap bilgilerini ve güvenlik durumunu yönet.
+          </p>
+        </div>
+
+        <div className="grid lg:grid-cols-[280px_1fr] gap-6">
+
+          <aside className="bg-[#14131e] border border-white/10 rounded-2xl p-6 h-fit">
+
+            <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-purple-500 to-purple-900 flex items-center justify-center text-3xl font-black mx-auto">
+              {username.charAt(0).toUpperCase()}
+            </div>
+
+            <h2 className="text-center text-xl font-bold mt-5">
+              {username}
+            </h2>
+
+            <p className="text-center text-gray-500 text-sm mt-2 break-all">
+              {email}
             </p>
 
-            {!phoneStep ? (
-              <>
-                <label>Yeni telefon numarası</label>
-                <input
-                  style={inputStyle}
-                  placeholder="+905xxxxxxxxx"
-                  value={newPhone}
-                  onChange={(e) => setNewPhone(e.target.value)}
-                />
+            <div className="mt-6 border-t border-white/10 pt-5 space-y-3">
+              <div className="flex justify-between text-sm">
+                <span className="text-gray-400">Hesap türü</span>
+                <span className="text-purple-300 font-bold">{role}</span>
+              </div>
 
-                <button style={buttonStyle} onClick={sendPhoneCode}>
-                  SMS Kodu Gönder
-                </button>
-              </>
-            ) : (
-              <>
-                <label>SMS doğrulama kodu</label>
-                <input
-                  style={inputStyle}
-                  placeholder="Gelen kodu gir"
-                  value={phoneCode}
-                  onChange={(e) => setPhoneCode(e.target.value)}
-                />
-
-                <button style={buttonStyle} onClick={verifyPhone}>
-                  Telefonu Doğrula
-                </button>
-              </>
-            )}
-          </section>
-
-          <section style={cardStyle}>
-            <h3><LockKeyhole size={19} style={{ display: 'inline', marginRight: 8 }} />İki Faktörlü Doğrulama</h3>
-
-            <p style={{ color: '#aaa', fontSize: 14 }}>
-              Hesabını ek bir güvenlik koduyla koru.
-              Google Authenticator veya benzeri bir uygulama kullanabilirsin.
-            </p>
-
-            {twoFactorEnabled ? (
-              <>
-                <p style={{ color: '#86efac' }}>
-                  <CheckCircle2 size={16} style={{ display: 'inline', marginRight: 6 }} />
-                  İki faktörlü doğrulama açık.
-                </p>
-
-                <button
-                  style={{ ...buttonStyle, background: '#9f3547' }}
-                  onClick={disableTwoFactor}
-                >
-                  İki Faktörlü Doğrulamayı Kapat
-                </button>
-              </>
-            ) : (
-              <>
-                {!qrCode ? (
-                  <button style={buttonStyle} onClick={startTwoFactor}>
-                    İki Faktörlü Doğrulamayı Kur
-                  </button>
-                ) : (
-                  <>
-                    <p style={{ color: '#ddd', fontSize: 14 }}>
-                      QR kodunu Google Authenticator gibi bir uygulamayla tara.
-                    </p>
-
-                    <img
-                      src={qrCode}
-                      alt="İki faktörlü doğrulama QR kodu"
-                      style={{
-                        width: '190px',
-                        maxWidth: '100%',
-                        display: 'block',
-                        margin: '15px auto',
-                        background: 'white',
-                        padding: '10px',
-                        borderRadius: '10px',
-                      }}
-                    />
-
-                    <label>Uygulamadaki 6 haneli kod</label>
-                    <input
-                      style={inputStyle}
-                      value={totpCode}
-                      onChange={(e) => setTotpCode(e.target.value)}
-                      placeholder="000000"
-                      inputMode="numeric"
-                      maxLength={6}
-                    />
-
-                    <button style={buttonStyle} onClick={verifyTwoFactor}>
-                      Kodu Onayla ve Etkinleştir
-                    </button>
-                  </>
-                )}
-              </>
-            )}
-          </section>
-
-          <section style={cardStyle}>
-            <h3><ShieldCheck size={19} style={{ display: 'inline', marginRight: 8 }} />TC Kimlik Doğrulama</h3>
-
-            <p style={{ color: '#aaa', fontSize: 14 }}>
-              Kimlik doğrulama, güvenilir bir kimlik doğrulama sağlayıcısı
-              üzerinden yapılacaktır.
-            </p>
-
-            <div style={{
-              padding: '12px',
-              borderRadius: '9px',
-              background: '#292236',
-              marginBottom: '12px',
-            }}>
-              <span style={{ color: '#fbbf24' }}>
-                <AlertCircle size={16} style={{ display: 'inline', marginRight: 6 }} />
-                {tcStatus}
-              </span>
+              <div className="flex justify-between text-sm">
+                <span className="text-gray-400">Durum</span>
+                <span className="text-green-400 font-bold">Aktif</span>
+              </div>
             </div>
 
             <button
-              style={{
-                ...buttonStyle,
-                opacity: 0.55,
-                cursor: 'not-allowed',
-              }}
-              disabled
+              onClick={handleLogout}
+              disabled={loggingOut}
+              className="w-full mt-7 rounded-xl border border-red-500/30 text-red-400 hover:bg-red-500/10 py-3 font-bold text-sm disabled:opacity-50"
             >
-              Kimliğimi Doğrula — Yakında
+              {loggingOut ? 'Çıkış yapılıyor...' : '↪ Çıkış Yap'}
             </button>
+          </aside>
 
-            <p style={{ color: '#888', fontSize: 12, marginTop: 12 }}>
-              Kimlik doğrulama sağlayıcısı bağlanmadan TC kimlik numaranı
-              bu sayfaya girme. Güvenliğin için henüz kimlik numarası
-              toplamıyoruz.
-            </p>
-          </section>
+          <div className="space-y-6">
 
-          <section style={cardStyle}>
-            <h3><ShieldCheck size={19} style={{ display: 'inline', marginRight: 8 }} />Hesap Durumu</h3>
+            <section className="bg-[#14131e] border border-white/10 rounded-2xl p-6">
+              <h2 className="text-xl font-bold">Hesap Bilgileri</h2>
+              <p className="text-gray-500 text-sm mt-2">
+                GameFrom hesabına ait bilgiler.
+              </p>
 
-            <p style={{ color: '#aaa', fontSize: 14 }}>
-              E-posta: <span style={{ color: '#86efac' }}>Giriş yapılmış</span>
-            </p>
+              <div className="grid md:grid-cols-2 gap-4 mt-7">
 
-            <p style={{ color: '#aaa', fontSize: 14 }}>
-              Telefon: {phone ? 'Doğrulanmış' : 'Doğrulanmamış'}
-            </p>
+                <div className="bg-[#1c1a27] rounded-xl p-5">
+                  <p className="text-gray-500 text-xs mb-3">KULLANICI ADI</p>
+                  <p className="font-bold">{username}</p>
+                </div>
 
-            <p style={{ color: '#aaa', fontSize: 14 }}>
-              İki faktörlü doğrulama: {twoFactorEnabled ? 'Açık' : 'Kapalı'}
-            </p>
+                <div className="bg-[#1c1a27] rounded-xl p-5">
+                  <p className="text-gray-500 text-xs mb-3">E-POSTA</p>
+                  <p className="font-bold break-all">{email}</p>
+                </div>
 
-            <p style={{ color: '#aaa', fontSize: 14 }}>
-              Kimlik: Henüz doğrulanmadı
-            </p>
-          </section>
+                <div className="bg-[#1c1a27] rounded-xl p-5">
+                  <p className="text-gray-500 text-xs mb-3">HESAP TÜRÜ</p>
+                  <p className="font-bold">{role}</p>
+                </div>
 
-          <button
-            onClick={handleLogout}
-            style={{
-              ...buttonStyle,
-              background: '#a33445',
-              marginTop: 20,
-            }}
-          >
-            Çıkış Yap
-          </button>
+                <div className="bg-[#1c1a27] rounded-xl p-5">
+                  <p className="text-gray-500 text-xs mb-3">KAYIT TARİHİ</p>
+                  <p className="font-bold">
+                    {createdAt
+                      ? new Date(createdAt).toLocaleDateString('tr-TR')
+                      : 'Bilgi bulunamadı'}
+                  </p>
+                </div>
 
-          <a
-            href="/"
-            style={{
-              display: 'block',
-              textAlign: 'center',
-              marginTop: '20px',
-              color: '#b77aff',
-            }}
-          >
-            Ana sayfaya dön
-          </a>
+              </div>
+            </section>
+
+            <section className="bg-[#14131e] border border-white/10 rounded-2xl p-6">
+              <h2 className="text-xl font-bold">Güvenlik Merkezi</h2>
+
+              <p className="text-gray-500 text-sm mt-2">
+                Hesabının güvenlik durumunu kontrol et.
+              </p>
+
+              <div className="mt-6 flex items-center justify-between gap-4 bg-[#1c1a27] rounded-xl p-5">
+                <div>
+                  <h3 className="font-bold">İki Faktörlü Doğrulama</h3>
+                  <p className="text-gray-500 text-xs mt-2">
+                    Google Authenticator ile ek hesap koruması.
+                  </p>
+                </div>
+
+                <span className={`shrink-0 text-xs font-bold px-3 py-2 rounded-lg ${
+                  mfaEnabled
+                    ? 'bg-green-500/10 text-green-400'
+                    : 'bg-yellow-500/10 text-yellow-400'
+                }`}>
+                  {mfaEnabled ? 'Aktif' : 'Aktif değil'}
+                </span>
+              </div>
+
+              <div className="mt-4 bg-[#1c1a27] rounded-xl p-5">
+                <h3 className="font-bold">Hesap güvenliği</h3>
+                <p className="text-gray-500 text-xs mt-2">
+                  Şifreni ve giriş bilgilerini kimseyle paylaşma.
+                </p>
+              </div>
+            </section>
+
+            <section className="bg-gradient-to-r from-[#291344] to-[#171124] border border-purple-500/20 rounded-2xl p-6">
+              <h2 className="text-xl font-black">GameFrom'da satış yap!</h2>
+              <p className="text-gray-300 text-sm mt-2">
+                Oyun hesaplarını, oyun paralarını ve dijital ürünlerini satışa çıkar.
+              </p>
+
+              <Link
+                href="/sell"
+                className="inline-flex mt-5 bg-purple-600 hover:bg-purple-500 rounded-xl px-6 py-3 font-bold text-sm"
+              >
+                İlan Oluştur →
+              </Link>
+            </section>
+
+          </div>
         </div>
       </div>
+
+      <footer className="border-t border-white/10 py-7 text-center text-xs text-gray-600">
+        © 2026 GameFrom. Tüm hakları saklıdır.
+      </footer>
     </main>
   );
 }
-
