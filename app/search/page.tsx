@@ -129,6 +129,7 @@ function normalize(value: string | null | undefined) {
     .replace(/[^a-z0-9]/g, '');
 }
 
+
 function categoryMatches(actual: string | null, selected: string) {
   const a = normalize(actual);
   const b = normalize(selected);
@@ -145,12 +146,13 @@ function categoryMatches(actual: string | null, selected: string) {
     return a.includes('hesap');
   }
 
-  if (b === 'skinventory') {
+  if (b === 'skinveitem' || b === 'skinitem') {
     return a.includes('skin') || a.includes('item');
   }
 
   return false;
 }
+
 
 export default function SearchPage() {
   const router = useRouter();
