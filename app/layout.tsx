@@ -1,9 +1,34 @@
+
 import type { Metadata } from 'next';
+import type { ReactNode } from 'react';
 import './globals.css';
+
 export const metadata: Metadata = {
-  title: 'GameFrom | Oyun Dünyasının Pazaryeri',
-  description: 'Oyun parası, hesaplar ve dijital oyun ürünleri için GameFrom pazaryeri.',
+  title: {
+    default: 'GameFrom | Türkiye’nin Oyun Pazaryeri',
+    template: '%s | GameFrom',
+  },
+  description:
+    'Oyun hesapları, oyun paraları, skinler ve dijital oyun ürünleri için GameFrom pazaryeri.',
+  applicationName: 'GameFrom',
+  keywords: [
+    'GameFrom',
+    'oyun pazaryeri',
+    'oyun hesapları',
+    'oyun parası',
+    'skin',
+    'dijital oyun ürünleri',
+  ],
 };
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="tr"><body>{children}</body></html>;
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: ReactNode;
+}>) {
+  return (
+    <html lang="tr">
+      <body>{children}</body>
+    </html>
+  );
 }
