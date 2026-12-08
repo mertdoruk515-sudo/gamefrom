@@ -15,6 +15,7 @@ type Product = {
   status: string;
   image_url: string | null;
   image_urls: string[] | null;
+  created_at: string;
 };
 
 const categories = [
