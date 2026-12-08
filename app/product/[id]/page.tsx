@@ -6,22 +6,17 @@ import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { supabase } from '../../../lib/supabase';
 import {
-  ShoppingCart,
-  Star,
-  ArrowLeft,
-  ShieldCheck,
-  Plus,
-  Minus,
-  Trash2,
-  MessageCircle,
+  ShoppingCart, ArrowLeft, Gamepad2, Star,
+  ShieldCheck, Store, MessageCircle
 } from 'lucide-react';
 
 type Product = {
-  id: string;
+  id: string | number;
   seller_id: string;
   title: string;
   description: string | null;
   category: string | null;
+  game: string | null;
   price: number;
   stock: number | null;
   status: string;
@@ -44,14 +39,6 @@ type Profile = {
   username: string | null;
 };
 
-type CartItem = {
-  id: string;
-  title: string;
-  price: number;
-  image: string;
-  quantity: number;
-};
-
 const CART_KEY = 'gamefrom-cart';
 
 export default function ProductDetailPage() {
@@ -64,16 +51,21 @@ export default function ProductDetailPage() {
   const [similar, setSimilar] = useState<Product[]>([]);
   const [comments, setComments] = useState<Comment[]>([]);
 
+  const [sellerRating, setSellerRating] = useState(0);
+  const [sellerReviewCount, setSellerReviewCount] = useState(0);
+  const [sellerProductCount, setSellerProductCount] = useState(0);
+
   const [selectedImage, setSelectedImage] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [user, setUser] = useState<{ id: string } | null>(null);
+  const [cartLoading, setCartLoading] = useState(false);
+
+  const [user, setUser] = useState<any>(null);
   const [username, setUsername] = useState('Kullanıcı');
 
   const [commentText, setCommentText] = useState('');
   const [rating, setRating] = useState(5);
   const [sending, setSending] = useState(false);
   const [message, setMessage] = useState('');
-  const [cartLoading, setCartLoading] = useState(false);
 
   useEffect(() => {
     loadPage();
@@ -87,62 +79,107 @@ export default function ProductDetailPage() {
 
     setLoading(true);
 
-    const { data: authData } = await supabase.auth.getUser();
-    setUser(authData.user ? { id: authData.user.id } : null);
+    try {
+      const { data: authData } = await supabase.auth.getUser();
+      setUser(authData.user ?? null);
 
-    if (authData.user) {
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('id, username')
-        .eq('id', authData.user.id)
-        .maybeSingle();
+      if (authData.user) {
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('id, username')
+          .eq('id', authData.user.id)
+          .maybeSingle();
 
-      if (profile?.username) {
-        setUsername(profile.username);
+        if (profile?.username) {
+          setUsername(profile.username);
+        }
       }
+
+      const { data: item, error } = await supabase
+        .from('products')
+        .select('*')
+        .eq('id', id)
+        .single();
+
+      if (error || !item) {
+        setProduct(null);
+        setLoading(false);
+        return;
+      }
+
+      setProduct(item as Product);
+      setSelectedImage(0);
+
+      // SATICI BİLGİLERİ
+      if (item.seller_id) {
+        const { data: sellerData } = await supabase
+          .from('profiles')
+          .select('id, username')
+          .eq('id', item.seller_id)
+          .maybeSingle();
+
+        setSeller(sellerData);
+
+        // Satıcının aktif ilanları
+        const { data: sellerProducts } = await supabase
+          .from('products')
+          .select('id')
+          .eq('seller_id', item.seller_id)
+          .eq('status', 'approved');
+
+        const sellerIds = (sellerProducts || []).map(p => p.id);
+
+        setSellerProductCount(sellerIds.length);
+
+        // Satıcının ilanlarına yapılan değerlendirmeler
+        if (sellerIds.length > 0) {
+          const { data: sellerComments } = await supabase
+            .from('product_comments')
+            .select('rating')
+            .in('product_id', sellerIds);
+
+          const ratings = (sellerComments || [])
+            .map(c => Number(c.rating))
+            .filter(r => Number.isFinite(r) && r >= 1 && r <= 5);
+
+          setSellerReviewCount(ratings.length);
+
+          setSellerRating(
+            ratings.length
+              ? ratings.reduce((sum, value) => sum + value, 0) / ratings.length
+              : 0
+          );
+        }
+      }
+
+      // BENZER İLANLAR: AYNI OYUN VE KATEGORİ
+      let similarQuery = supabase
+        .from('products')
+        .select('*')
+        .eq('status', 'approved')
+        .neq('id', item.id)
+        .eq('category', item.category);
+
+      if (item.game) {
+        similarQuery = similarQuery.eq('game', item.game);
+      }
+
+      const { data: similarData } = await similarQuery.limit(4);
+
+      setSimilar((similarData || []) as Product[]);
+
+      // ÜRÜN YORUMLARI
+      const { data: commentData } = await supabase
+        .from('product_comments')
+        .select('*')
+        .eq('product_id', id)
+        .order('created_at', { ascending: false });
+
+      setComments((commentData || []) as Comment[]);
+    } catch (error) {
+      console.error('Ürün sayfası yüklenemedi:', error);
     }
 
-    const { data: item, error } = await supabase
-      .from('products')
-      .select('*')
-      .eq('id', id)
-      .single();
-
-    if (error || !item) {
-      setProduct(null);
-      setLoading(false);
-      return;
-    }
-
-    setProduct(item as Product);
-
-    if (item.seller_id) {
-      const { data: sellerData } = await supabase
-        .from('profiles')
-        .select('id, username')
-        .eq('id', item.seller_id)
-        .maybeSingle();
-
-      setSeller(sellerData);
-    }
-
-    const { data: similarData } = await supabase
-      .from('products')
-      .select('*')
-      .eq('category', item.category)
-      .eq('status', 'approved')
-      .neq('id', item.id)
-      .limit(4);
-
-    setSimilar((similarData || []) as Product[]);
-
-    const { data: commentData } = await supabase
-      .from('product_comments')
-      .select('*')
-      .eq('product_id', id)
-      .order('created_at', { ascending: false });
-
-    setComments((commentData || []) as Comment[]);
     setLoading(false);
   }
 
@@ -157,22 +194,29 @@ export default function ProductDetailPage() {
     return [];
   }
 
+  function formatPrice(price: number) {
+    return Number(price).toLocaleString('tr-TR', {
+      style: 'currency',
+      currency: 'TRY',
+      maximumFractionDigits: 2
+    });
+  }
+
   function addToCart(item: Product) {
     if (cartLoading) return;
 
     setCartLoading(true);
-    setMessage('');
 
     try {
       const saved = localStorage.getItem(CART_KEY);
-      const cart: CartItem[] = saved ? JSON.parse(saved) : [];
+      const cart = saved ? JSON.parse(saved) : [];
 
       if (!Array.isArray(cart)) {
         throw new Error('Sepet verisi geçersiz.');
       }
 
       const existing = cart.find(
-        (x) => String(x.id) === String(item.id)
+        (x: any) => String(x.id) === String(item.id)
       );
 
       if (existing) {
@@ -183,18 +227,17 @@ export default function ProductDetailPage() {
           title: item.title,
           price: Number(item.price),
           image: getImages(item)[0] || '',
-          quantity: 1,
+          quantity: 1
         });
       }
 
       localStorage.setItem(CART_KEY, JSON.stringify(cart));
-
       window.dispatchEvent(new Event('gamefrom-cart-updated'));
 
       setMessage('✓ Ürün başarıyla sepetine eklendi!');
     } catch (error) {
-      console.error('GameFrom sepet hatası:', error);
-      setMessage('Sepete ekleme başarısız oldu. Tekrar deneyin.');
+      console.error('Sepet hatası:', error);
+      setMessage('Sepete ekleme başarısız oldu.');
     } finally {
       setCartLoading(false);
     }
@@ -223,7 +266,7 @@ export default function ProductDetailPage() {
         user_id: user.id,
         display_name: username,
         content: commentText.trim(),
-        rating,
+        rating
       });
 
     if (error) {
@@ -233,40 +276,25 @@ export default function ProductDetailPage() {
       setRating(5);
       setMessage('Değerlendirmen başarıyla gönderildi!');
 
-      const { data } = await supabase
-        .from('product_comments')
-        .select('*')
-        .eq('product_id', product.id)
-        .order('created_at', { ascending: false });
-
-      setComments((data || []) as Comment[]);
+      await loadPage();
     }
 
     setSending(false);
   }
 
-  const validRatings = comments.filter(
-    (c) => c.rating !== null && c.rating >= 1 && c.rating <= 5
-  );
+  const validRatings = comments
+    .map(c => Number(c.rating))
+    .filter(r => Number.isFinite(r) && r >= 1 && r <= 5);
 
-  const averageRating =
-    validRatings.length > 0
-      ? validRatings.reduce((sum, c) => sum + (c.rating || 0), 0) /
-        validRatings.length
-      : 0;
-
-  const formatPrice = (price: number) =>
-    Number(price).toLocaleString('tr-TR', {
-      style: 'currency',
-      currency: 'TRY',
-      maximumFractionDigits: 2,
-    });
+  const averageRating = validRatings.length
+    ? validRatings.reduce((sum, value) => sum + value, 0) / validRatings.length
+    : 0;
 
   if (loading) {
     return (
       <main className="min-h-screen bg-[#09090f] text-white flex items-center justify-center">
         <div className="text-center">
-          <div className="text-4xl mb-4">🎮</div>
+          <Gamepad2 size={40} className="mx-auto text-purple-400 mb-4" />
           <p className="text-gray-400">Ürün yükleniyor...</p>
         </div>
       </main>
@@ -297,26 +325,25 @@ export default function ProductDetailPage() {
     <main className="min-h-screen bg-[#09090f] text-white">
 
       {/* HEADER */}
-      <header className="border-b border-white/10 bg-[#11111b] sticky top-0 z-40">
-        <div className="max-w-7xl mx-auto px-5 h-20 flex items-center justify-between gap-4">
-          <Link href="/">
+      <header className="border-b border-white/10 bg-[#101019]">
+        <div className="max-w-7xl mx-auto px-5 py-4 flex items-center justify-between gap-4">
+          <Link href="/" className="flex items-center">
             <img
               src="/gamefrom-logo.png"
               alt="GameFrom"
-              className="w-[155px] h-auto object-contain"
+              className="w-[130px] h-[45px] object-contain"
             />
           </Link>
 
-          <div className="flex items-center gap-3">
-            <Link href="/" className="hidden sm:flex text-gray-300 hover:text-white text-sm">
+          <div className="flex gap-4 items-center">
+            <Link href="/" className="text-gray-300 hover:text-white text-sm">
               Ana sayfa
             </Link>
-
             <Link
               href="/cart"
-              className="flex items-center gap-2 bg-purple-600 hover:bg-purple-500 px-4 py-3 rounded-xl font-bold text-sm"
+              className="bg-purple-600 hover:bg-purple-500 px-4 py-3 rounded-xl font-bold text-sm flex gap-2 items-center"
             >
-              <ShoppingCart size={18} />
+              <ShoppingCart size={17} />
               Sepetim
             </Link>
           </div>
@@ -326,24 +353,26 @@ export default function ProductDetailPage() {
       <div className="max-w-7xl mx-auto px-5 py-8">
 
         {/* BREADCRUMB */}
-        <div className="text-sm text-gray-500 mb-7">
-          <Link href="/" className="hover:text-purple-400">Ana Sayfa</Link>
-          {' / '}
-          <span>{product.category || 'Oyun Ürünleri'}</span>
-          {' / '}
+        <div className="text-sm text-gray-500 mb-7 flex flex-wrap gap-2">
+          <Link href="/" className="hover:text-purple-400">Ana sayfa</Link>
+          <span>/</span>
+          <Link href="/search" className="hover:text-purple-400">
+            {product.game || 'Oyunlar'}
+          </Link>
+          <span>/</span>
           <span className="text-gray-300">{product.title}</span>
         </div>
 
         {message && (
-          <div className="mb-6 rounded-xl border border-purple-500/30 bg-purple-500/10 px-5 py-4 text-purple-200">
+          <div className="mb-5 rounded-xl border border-purple-500/30 bg-purple-500/10 px-4 py-3 text-purple-200">
             {message}
           </div>
         )}
 
-        {/* PRODUCT */}
+        {/* ÜRÜN VE SATIN ALMA */}
         <section className="grid grid-cols-1 lg:grid-cols-2 gap-8">
 
-          {/* GALLERY */}
+          {/* FOTOĞRAFLAR */}
           <div>
             <div className="bg-[#151521] border border-white/10 rounded-3xl overflow-hidden">
               <div className="aspect-[4/3] flex items-center justify-center bg-[#11111b]">
@@ -354,7 +383,7 @@ export default function ProductDetailPage() {
                     className="w-full h-full object-contain"
                   />
                 ) : (
-                  <div className="text-7xl">🎮</div>
+                  <Gamepad2 size={80} className="text-purple-400" />
                 )}
               </div>
             </div>
@@ -382,12 +411,19 @@ export default function ProductDetailPage() {
             )}
           </div>
 
-          {/* PRODUCT INFO */}
+          {/* SATIN ALMA KARTI */}
           <div className="bg-[#151521] border border-white/10 rounded-3xl p-6 md:p-8">
 
-            <span className="inline-block bg-purple-500/15 text-purple-300 px-3 py-2 rounded-full text-xs font-bold mb-5">
-              {product.category || 'Oyun Ürünü'}
-            </span>
+            <div className="flex flex-wrap gap-2 mb-5">
+              {product.game && (
+                <span className="bg-purple-500/15 text-purple-300 px-3 py-2 rounded-full text-xs font-bold">
+                  {product.game}
+                </span>
+              )}
+              <span className="bg-purple-500/15 text-purple-300 px-3 py-2 rounded-full text-xs font-bold">
+                {product.category || 'Oyun Ürünü'}
+              </span>
+            </div>
 
             <h1 className="text-3xl md:text-4xl font-black leading-tight mb-5">
               {product.title}
@@ -396,10 +432,9 @@ export default function ProductDetailPage() {
             <div className="flex items-center gap-3 mb-6">
               <div className="text-yellow-400 text-lg">
                 {averageRating > 0
-                  ? '★'.repeat(Math.round(averageRating))
+                  ? '★'.repeat(Math.round(averageRating)) + '☆'.repeat(5 - Math.round(averageRating))
                   : '☆☆☆☆☆'}
               </div>
-
               <span className="text-gray-400 text-sm">
                 {averageRating > 0
                   ? `${averageRating.toFixed(1)} / 5 (${validRatings.length} puan)`
@@ -414,38 +449,58 @@ export default function ProductDetailPage() {
               </div>
             </div>
 
-            {/* SELLER */}
+            {/* SATICI PROFİLİ */}
             <div className="mb-6">
-              <p className="text-gray-400 text-sm mb-2">Satıcı</p>
+              <p className="text-gray-400 text-sm mb-3">Satıcı bilgileri</p>
 
-              <div className="flex items-center gap-3 bg-[#20202d] rounded-2xl p-4">
-                <div className="w-11 h-11 rounded-full bg-purple-600 flex items-center justify-center text-xl font-bold">
-                  {(seller?.username || 'S').charAt(0).toUpperCase()}
-                </div>
+              {product.seller_id ? (
+                <Link
+                  href={`/seller/${product.seller_id}`}
+                  className="flex items-center gap-4 bg-[#20202d] rounded-2xl p-5 border border-white/10 hover:border-purple-500 transition"
+                >
+                  <div className="w-14 h-14 shrink-0 rounded-full bg-purple-600 flex items-center justify-center text-2xl font-black">
+                    {(seller?.username || 'S').charAt(0).toUpperCase()}
+                  </div>
 
-                <div>
-                  <p className="font-bold">
-                    {seller?.username || 'GameFrom Satıcısı'}
-                  </p>
-                  <p className="text-xs text-gray-400">
-                    GameFrom satıcısı
-                  </p>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-black text-lg">
+                      {seller?.username || 'GameFrom Satıcısı'}
+                    </p>
+
+                    <p className="text-yellow-400 text-sm mt-1">
+                      {sellerRating > 0
+                        ? `★ ${sellerRating.toFixed(1)}`
+                        : 'Henüz puan yok'}
+                      <span className="text-gray-500 ml-2">
+                        ({sellerReviewCount} değerlendirme)
+                      </span>
+                    </p>
+
+                    <p className="text-xs text-gray-400 mt-1">
+                      {sellerProductCount} aktif ilan
+                    </p>
+                  </div>
+
+                  <span className="text-purple-300 text-xs font-bold whitespace-nowrap">
+                    Profili gör →
+                  </span>
+                </Link>
+              ) : (
+                <div className="bg-[#20202d] rounded-2xl p-4">
+                  Satıcı bilgisi bulunamadı.
                 </div>
-              </div>
+              )}
             </div>
 
-            {/* STOCK */}
+            {/* STOK */}
             <div className="mb-7">
               <p className="text-gray-400 text-sm mb-2">Stok durumu</p>
-
               <p className={`font-semibold ${inStock ? 'text-green-400' : 'text-red-400'}`}>
-                {inStock
-                  ? `${product.stock} adet mevcut`
-                  : 'Stokta yok'}
+                {inStock ? `${product.stock} adet mevcut` : 'Stokta yok'}
               </p>
             </div>
 
-            {/* ADD TO CART */}
+            {/* SEPET */}
             <button
               onClick={() => addToCart(product)}
               disabled={!inStock || cartLoading}
@@ -473,7 +528,7 @@ export default function ProductDetailPage() {
           </div>
         </section>
 
-        {/* DESCRIPTION */}
+        {/* AÇIKLAMA */}
         <section className="mt-10 bg-[#151521] border border-white/10 rounded-3xl p-6 md:p-8">
           <h2 className="text-2xl font-black mb-5">Ürün açıklaması</h2>
           <p className="text-gray-300 leading-8 whitespace-pre-wrap">
@@ -481,12 +536,15 @@ export default function ProductDetailPage() {
           </p>
         </section>
 
-        {/* SIMILAR PRODUCTS */}
+        {/* BENZER İLANLAR */}
         <section className="mt-12">
           <div className="mb-6">
-            <h2 className="text-2xl font-black">Benzer ilanlar</h2>
+            <span className="text-purple-400 text-xs font-bold tracking-[3px]">
+              SENİN İÇİN
+            </span>
+            <h2 className="text-2xl font-black mt-2">Benzer ilanlar</h2>
             <p className="text-gray-400 text-sm mt-2">
-              Bu kategoriye ait diğer ürünler
+              Aynı oyun ve kategorideki diğer ilanlar.
             </p>
           </div>
 
@@ -496,34 +554,39 @@ export default function ProductDetailPage() {
             </div>
           ) : (
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              {similar.map((item) => {
+              {similar.map(item => {
                 const itemImage = getImages(item)[0];
 
                 return (
                   <Link
                     key={item.id}
                     href={`/product/${item.id}`}
-                    className="bg-[#151521] border border-white/10 rounded-2xl overflow-hidden hover:border-purple-500/60 transition"
+                    className="bg-[#151521] border border-white/10 rounded-2xl overflow-hidden hover:border-purple-500 transition group"
                   >
-                    <div className="aspect-[4/3] bg-[#20202d] flex items-center justify-center">
+                    <div className="aspect-[4/3] bg-[#20202d]">
                       {itemImage ? (
                         <img
                           src={itemImage}
                           alt={item.title}
-                          className="w-full h-full object-cover"
+                          className="w-full h-full object-cover group-hover:scale-105 transition"
                         />
                       ) : (
-                        <span className="text-4xl">🎮</span>
+                        <div className="h-full flex items-center justify-center">
+                          <Gamepad2 size={40} className="text-purple-400" />
+                        </div>
                       )}
                     </div>
 
                     <div className="p-4">
-                      <h3 className="font-bold text-sm line-clamp-2 min-h-10">
+                      <p className="text-purple-300 text-xs">
+                        {item.game || item.category}
+                      </p>
+                      <h3 className="font-bold text-sm mt-2 line-clamp-2 min-h-10">
                         {item.title}
                       </h3>
-                      <p className="text-purple-300 font-black mt-3">
+                      <strong className="text-purple-300 block mt-4">
                         {formatPrice(Number(item.price))}
-                      </p>
+                      </strong>
                     </div>
                   </Link>
                 );
@@ -532,41 +595,45 @@ export default function ProductDetailPage() {
           )}
         </section>
 
-        {/* REVIEWS */}
+        {/* YORUMLAR */}
         <section className="mt-12 bg-[#151521] border border-white/10 rounded-3xl p-6 md:p-8">
 
           <div className="flex flex-wrap justify-between items-center gap-4 mb-7">
             <div>
-              <h2 className="text-2xl font-black">
+              <span className="text-purple-400 text-xs font-bold tracking-[3px]">
+                TOPLULUK
+              </span>
+              <h2 className="text-2xl font-black mt-2">
                 Yorumlar ve değerlendirmeler
               </h2>
               <p className="text-gray-400 text-sm mt-2">
-                Kullanıcıların ürün hakkındaki görüşleri
+                Kullanıcıların ürün hakkındaki görüşleri.
               </p>
             </div>
 
             <div className="text-right">
-              <div className="text-yellow-400 text-2xl font-black">
+              <div className="text-yellow-400 text-3xl font-black">
                 {averageRating > 0 ? averageRating.toFixed(1) : '—'} ★
               </div>
               <p className="text-gray-500 text-xs">
-                {comments.length} yorum
+                {validRatings.length} puan
               </p>
             </div>
           </div>
 
-          {/* COMMENT FORM */}
+          {/* YORUM FORMU */}
           <div className="bg-[#20202d] rounded-2xl p-5 mb-8">
-            <h3 className="font-bold mb-4">Değerlendirme yap</h3>
+            <h3 className="font-bold mb-4">Ürünü değerlendir</h3>
 
             <p className="text-sm text-gray-400 mb-2">Puanın</p>
 
             <div className="flex gap-2 mb-5">
-              {[1, 2, 3, 4, 5].map((star) => (
+              {[1, 2, 3, 4, 5].map(star => (
                 <button
+                  type="button"
                   key={star}
                   onClick={() => setRating(star)}
-                  className={`text-3xl ${
+                  className={`text-3xl transition ${
                     star <= rating ? 'text-yellow-400' : 'text-gray-600'
                   }`}
                 >
@@ -577,9 +644,10 @@ export default function ProductDetailPage() {
 
             <textarea
               value={commentText}
-              onChange={(e) => setCommentText(e.target.value)}
+              onChange={e => setCommentText(e.target.value)}
               placeholder="Ürün hakkındaki düşüncelerini yaz..."
               rows={4}
+              maxLength={1500}
               className="w-full bg-[#11111b] border border-white/10 rounded-xl p-4 outline-none focus:border-purple-500 resize-none"
             />
 
@@ -598,18 +666,18 @@ export default function ProductDetailPage() {
             )}
           </div>
 
-          {/* COMMENT LIST */}
-          <div className="space-y-4">
+          {/* YORUM LİSTESİ */}
+          <div className="space-y-5">
             {comments.length === 0 ? (
               <div className="text-center py-10 text-gray-400">
-                <MessageCircle size={35} className="mx-auto mb-3" />
+                <MessageCircle size={38} className="mx-auto mb-3 text-purple-400" />
                 <p>Bu ürüne henüz yorum yapılmamış.</p>
                 <p className="text-sm mt-2">
                   İlk değerlendirmeyi sen yapabilirsin.
                 </p>
               </div>
             ) : (
-              comments.map((comment) => (
+              comments.map(comment => (
                 <div
                   key={comment.id}
                   className="border-b border-white/10 pb-5"
@@ -628,7 +696,7 @@ export default function ProductDetailPage() {
                       <div className="text-yellow-400">
                         {'★'.repeat(comment.rating)}
                         <span className="text-gray-600">
-                          {'★'.repeat(5 - comment.rating)}
+                          {'☆'.repeat(5 - comment.rating)}
                         </span>
                       </div>
                     )}
@@ -643,8 +711,8 @@ export default function ProductDetailPage() {
           </div>
         </section>
 
-        <footer className="text-center text-gray-600 text-xs py-10">
-          © {new Date().getFullYear()} GameFrom. Tüm hakları saklıdır.
+        <footer className="text-center text-gray-600 text-xs py-12">
+          © 2026 GameFrom. Tüm hakları saklıdır.
         </footer>
       </div>
     </main>
