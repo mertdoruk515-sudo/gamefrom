@@ -200,8 +200,7 @@ export default function HomePage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#09090f] text-white">
-
+    <main className="tailwind-test">
       {/* ÜST BİLGİ */}
       <div className="bg-[#191126] border-b border-white/5">
         <div className="max-w-[1440px] mx-auto px-5 py-2 flex justify-between text-[11px] text-purple-200">
