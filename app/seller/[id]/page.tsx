@@ -18,7 +18,6 @@ type Product = {
   id: string | number;
   seller_id: string;
   title: string;
-  description: string | null;
   price: number;
   game: string | null;
   category: string | null;
@@ -41,34 +40,21 @@ export default function SellerPage() {
   const [rating, setRating] = useState(0);
   const [reviewCount, setReviewCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     async function loadSeller() {
       if (!supabase) {
+        setError('Veritabanı bağlantısı kurulamadı.');
         setLoading(false);
         return;
       }
 
       setLoading(true);
+      setError('');
 
       try {
-        // SATICI PROFİLİ
-        const { data: profile, error: profileError } = await supabase
-          .from('profiles')
-          .select('id, username')
-          .eq('id', id)
-          .maybeSingle();
-
-        if (profileError) throw profileError;
-
-        setSeller(profile);
-
-        if (!profile) {
-          setLoading(false);
-          return;
-        }
-
-        // SATICININ AKTİF İLANLARI
+        // ÖNCE SATICININ İLANLARINI BUL
         const { data: listings, error: listingsError } = await supabase
           .from('products')
           .select('*')
@@ -81,32 +67,58 @@ export default function SellerPage() {
         const items = (listings || []) as Product[];
         setProducts(items);
 
-        // SATICI DEĞERLENDİRMELERİ
+        // PROFİL BİLGİSİ
+        const { data: profile, error: profileError } = await supabase
+          .from('profiles')
+          .select('id, username')
+          .eq('id', id)
+          .maybeSingle();
+
+        if (profileError) {
+          console.error('Profil bilgisi alınamadı:', profileError);
+        }
+
+        // Profil adı boş olsa bile satıcı sayfası açılır.
+        setSeller(profile || {
+          id,
+          username: null
+        });
+
+        // YORUMLAR VE PUANLAR
         if (items.length > 0) {
-          const { data: comments, error: commentsError } = await supabase
+          const ids = items.map(p => p.id);
+
+          const { data: comments, error: commentError } = await supabase
             .from('product_comments')
             .select('rating')
-            .in('product_id', items.map(p => p.id));
+            .in('product_id', ids);
 
-          if (commentsError) throw commentsError;
+          if (commentError) {
+            console.error('Yorumlar alınamadı:', commentError);
+          } else {
+            const ratings = (comments || [])
+              .map(c => Number(c.rating))
+              .filter(r => Number.isFinite(r) && r >= 1 && r <= 5);
 
-          const ratings = (comments || [])
-            .map(c => Number(c.rating))
-            .filter(r => Number.isFinite(r) && r >= 1 && r <= 5);
+            setReviewCount(ratings.length);
 
-          setReviewCount(ratings.length);
-
-          setRating(
-            ratings.length
-              ? ratings.reduce((a, b) => a + b, 0) / ratings.length
-              : 0
-          );
+            setRating(
+              ratings.length
+                ? ratings.reduce((a, b) => a + b, 0) / ratings.length
+                : 0
+            );
+          }
         }
-      } catch (error) {
-        console.error('Satıcı yükleme hatası:', error);
+      } catch (err) {
+        console.error('Satıcı yükleme hatası:', err);
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Satıcı bilgileri yüklenemedi.'
+        );
+      } finally {
+        setLoading(false);
       }
-
-      setLoading(false);
     }
 
     loadSeller();
@@ -135,24 +147,9 @@ export default function SellerPage() {
     );
   }
 
-  if (!seller) {
-    return (
-      <main className="min-h-screen bg-[#09090f] text-white flex items-center justify-center p-6">
-        <div className="text-center">
-          <Store size={50} className="mx-auto text-purple-400 mb-5" />
-          <h1 className="text-3xl font-black mb-3">Satıcı bulunamadı</h1>
-          <Link href="/" className="inline-block bg-purple-600 px-6 py-3 rounded-xl font-bold mt-4">
-            Ana sayfaya dön
-          </Link>
-        </div>
-      </main>
-    );
-  }
-
   return (
     <main className="min-h-screen bg-[#09090f] text-white">
 
-      {/* HEADER */}
       <header className="border-b border-white/10 bg-[#101019]">
         <div className="max-w-7xl mx-auto px-5 h-20 flex items-center justify-between">
           <Link href="/">
@@ -179,33 +176,37 @@ export default function SellerPage() {
           className="inline-flex items-center gap-2 text-gray-400 hover:text-white mb-8"
         >
           <ArrowLeft size={17} />
-          Ana sayfaya dön
+          Ana sayfa
         </Link>
 
-        {/* PROFİL KARTI */}
+        {error && (
+          <div className="mb-6 p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-red-300">
+            {error}
+          </div>
+        )}
+
+        {/* SATICI PROFİLİ */}
         <section className="relative overflow-hidden bg-gradient-to-br from-[#291747] via-[#191326] to-[#151521] border border-purple-500/20 rounded-3xl p-7 md:p-12">
 
-          <div className="absolute right-0 top-0 w-72 h-72 bg-purple-600/10 blur-3xl rounded-full" />
+          <div className="flex flex-wrap items-center gap-6 relative">
 
-          <div className="relative flex flex-wrap items-center gap-6">
-
-            <div className="w-24 h-24 md:w-28 md:h-28 rounded-full bg-gradient-to-br from-purple-500 to-indigo-700 flex items-center justify-center text-5xl font-black shadow-xl">
-              {(seller.username || 'S').charAt(0).toUpperCase()}
+            <div className="w-24 h-24 md:w-28 md:h-28 rounded-full bg-gradient-to-br from-purple-500 to-indigo-700 flex items-center justify-center text-5xl font-black">
+              {(seller?.username || 'G').charAt(0).toUpperCase()}
             </div>
 
-            <div className="flex-1">
+            <div>
               <div className="text-purple-300 text-xs font-bold tracking-[3px] mb-3">
                 GAMEFROM SATICI PROFİLİ
               </div>
 
               <h1 className="text-3xl md:text-4xl font-black">
-                {seller.username || 'GameFrom Satıcısı'}
+                {seller?.username || 'GameFrom Satıcısı'}
               </h1>
 
-              <div className="flex items-center gap-2 mt-3">
-                <span className="text-yellow-400 text-lg">
+              <div className="flex flex-wrap items-center gap-2 mt-3">
+                <span className="text-yellow-400">
                   {rating > 0
-                    ? '★'.repeat(Math.round(rating))
+                    ? '★'.repeat(Math.round(rating)) + '☆'.repeat(5 - Math.round(rating))
                     : '☆☆☆☆☆'}
                 </span>
 
@@ -218,19 +219,17 @@ export default function SellerPage() {
                 </span>
               </div>
             </div>
-
           </div>
 
-          {/* İSTATİSTİKLER */}
-          <div className="relative grid grid-cols-2 md:grid-cols-3 gap-4 mt-10">
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mt-10">
 
-            <div className="bg-black/20 border border-white/5 rounded-2xl p-5">
+            <div className="bg-black/20 rounded-2xl p-5">
               <ShoppingBag className="text-purple-300 mb-3" size={23} />
               <p className="text-gray-400 text-sm">Aktif ilan</p>
               <p className="text-3xl font-black mt-1">{products.length}</p>
             </div>
 
-            <div className="bg-black/20 border border-white/5 rounded-2xl p-5">
+            <div className="bg-black/20 rounded-2xl p-5">
               <Star className="text-yellow-400 mb-3" size={23} />
               <p className="text-gray-400 text-sm">Satıcı puanı</p>
               <p className="text-3xl font-black mt-1">
@@ -238,7 +237,7 @@ export default function SellerPage() {
               </p>
             </div>
 
-            <div className="bg-black/20 border border-white/5 rounded-2xl p-5 col-span-2 md:col-span-1">
+            <div className="bg-black/20 rounded-2xl p-5 col-span-2 md:col-span-1">
               <MessageCircle className="text-purple-300 mb-3" size={23} />
               <p className="text-gray-400 text-sm">Değerlendirme</p>
               <p className="text-3xl font-black mt-1">{reviewCount}</p>
@@ -247,7 +246,7 @@ export default function SellerPage() {
           </div>
         </section>
 
-        {/* İLANLAR */}
+        {/* SATICI İLANLARI */}
         <section className="mt-12">
 
           <div className="flex items-center justify-between gap-4 mb-7">
@@ -261,7 +260,7 @@ export default function SellerPage() {
               </h2>
 
               <p className="text-gray-400 text-sm mt-2">
-                Bu satıcının yayındaki tüm ürünleri.
+                Bu satıcının yayındaki bütün ürünleri.
               </p>
             </div>
 
@@ -277,7 +276,7 @@ export default function SellerPage() {
                 Henüz aktif ilan yok
               </h3>
               <p className="text-gray-400 text-sm">
-                Bu satıcı henüz satışta ürün bulundurmuyor.
+                Bu satıcının şu anda yayında ilanı bulunmuyor.
               </p>
             </div>
           ) : (
@@ -307,12 +306,11 @@ export default function SellerPage() {
                     </div>
 
                     <div className="p-4">
-
                       <p className="text-purple-300 text-xs font-semibold">
                         {product.game || product.category || 'Oyun ürünü'}
                       </p>
 
-                      <h3 className="font-bold mt-2 text-sm leading-6 min-h-12 line-clamp-2">
+                      <h3 className="font-bold mt-2 text-sm leading-6 min-h-12">
                         {product.title}
                       </h3>
 
@@ -320,12 +318,10 @@ export default function SellerPage() {
                         <strong className="text-purple-300">
                           {money(product.price)}
                         </strong>
-
                         <span className="text-gray-500 text-xs">
                           İncele →
                         </span>
                       </div>
-
                     </div>
                   </Link>
                 );
@@ -335,7 +331,6 @@ export default function SellerPage() {
           )}
         </section>
 
-        {/* ALT BİLGİ */}
         <footer className="text-center text-gray-600 text-xs py-12">
           © 2026 GameFrom. Tüm hakları saklıdır.
         </footer>
