@@ -15,6 +15,7 @@ export default function SellPage() {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState('Oyun Parası');
+  const [game, setGame] = useState('PUBG Mobile');
   const [price, setPrice] = useState('');
   const [stock, setStock] = useState('1');
   const [images, setImages] = useState<File[]>([]);
@@ -135,15 +136,17 @@ export default function SellPage() {
         title,
         description,
         category,
+        game,
         price: numericPrice,
         stock: Number(stock),
         image_urls: imageUrls,
         image_url: imageUrls[0] || null,
+        status: 'approved',
       });
 
       if (error) throw error;
 
-      setMessage('İlanın başarıyla gönderildi! Fotoğrafların yüklendi.');
+      setMessage('İlanın başarıyla yayınlandı! Artık ana sayfada görünmesi gerekiyor.');
       setTitle('');
       setDescription('');
       setPrice('');
@@ -164,8 +167,8 @@ export default function SellPage() {
       <div className="sellContainer">
 
         <header className="sellHeader">
-          <Link href="/" className="logo">
-            GAME<span>FROM</span>
+          <Link href="/" className="logo" aria-label="GameFrom ana sayfa">
+            <img src="/gamefrom-logo.png" alt="GameFrom" />
           </Link>
           <Link href="/" className="backLink">← Ana sayfa</Link>
         </header>
@@ -213,6 +216,26 @@ export default function SellPage() {
                 <option>Skin & Item</option>
               </select>
               <small>Ürününe en uygun kategoriyi seç.</small>
+            </div>
+
+            <div className="field">
+              <label>OYUN SEÇ</label>
+              <select value={game} onChange={(e) => setGame(e.target.value)} required>
+                <option>PUBG Mobile</option>
+                <option>Valorant</option>
+                <option>Counter-Strike 2</option>
+                <option>League of Legends</option>
+                <option>Fortnite</option>
+                <option>Roblox</option>
+                <option>Mobile Legends</option>
+                <option>Call of Duty</option>
+                <option>Free Fire</option>
+                <option>GTA V</option>
+                <option>Minecraft</option>
+                <option>EA SPORTS FC</option>
+                <option>Diğer</option>
+              </select>
+              <small>İlanının ait olduğu oyunu seç. Alıcılar oyun filtresini kullanabilecek.</small>
             </div>
 
             <div className="field">
@@ -406,7 +429,12 @@ export default function SellPage() {
           letter-spacing: 1px;
           text-decoration: none;
         }
-        .logo span { color: #a879ff; }
+        .logo img {
+          display: block;
+          width: 155px;
+          height: auto;
+          object-fit: contain;
+        }
         .backLink {
           color: #aaa5bd;
           text-decoration: none;
