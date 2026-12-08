@@ -197,11 +197,12 @@ export default function LoginPage() {
       <div className="background-overlay" />
 
       <header className="topbar">
-        <Link href="/" className="logo">
-          <span className="logo-mark">GF</span>
-          <span className="logo-name">
-            Game<span>From</span>
-          </span>
+        <Link href="/" className="logo" aria-label="GameFrom ana sayfa">
+          <img
+            src="/gamefrom-logo.png"
+            alt="GameFrom"
+            className="logo-image"
+          />
         </Link>
 
         <div className="top-actions">
@@ -265,7 +266,11 @@ export default function LoginPage() {
           {!mfaRequired ? (
             <>
               <div className="card-heading">
-                <div className="card-icon">GF</div>
+                <img
+                  src="/gamefrom-logo.png"
+                  alt="GameFrom"
+                  className="card-logo"
+                />
                 <div className="card-label">GAMEFROM HESABI</div>
                 <h2>Tekrar hoş geldin!</h2>
                 <p>Hesabına giriş yap ve oyun dünyasına katıl.</p>
@@ -470,32 +475,16 @@ export default function LoginPage() {
         .logo {
           display: flex;
           align-items: center;
-          gap: 11px;
           text-decoration: none;
-          color: white;
+          flex-shrink: 0;
         }
 
-        .logo-mark {
-          width: 43px;
-          height: 43px;
-          display: grid;
-          place-items: center;
-          border-radius: 13px;
-          background: linear-gradient(135deg,#a855f7,#6d28d9);
-          box-shadow: 0 0 25px rgba(168,85,247,.4);
-          font-size: 17px;
-          font-weight: 900;
-          letter-spacing: -1px;
-        }
-
-        .logo-name {
-          font-size: 25px;
-          font-weight: 900;
-          letter-spacing: -1px;
-        }
-
-        .logo-name span {
-          color: #b47aff;
+        .logo-image {
+          display: block;
+          width: 175px;
+          height: auto;
+          max-height: 58px;
+          object-fit: contain;
         }
 
         .top-actions {
@@ -634,6 +623,15 @@ export default function LoginPage() {
         .card-heading {
           text-align: center;
           margin-bottom: 28px;
+        }
+
+        .card-logo {
+          display: block;
+          width: 175px;
+          height: auto;
+          max-height: 64px;
+          object-fit: contain;
+          margin: 0 auto 20px;
         }
 
         .card-icon {
@@ -945,13 +943,13 @@ export default function LoginPage() {
             padding: 17px 18px;
           }
 
-          .logo-mark {
-            width: 37px;
-            height: 37px;
+          .logo-image {
+            width: 135px;
+            max-height: 45px;
           }
 
-          .logo-name {
-            font-size: 20px;
+          .card-logo {
+            width: 150px;
           }
 
           .top-question {
