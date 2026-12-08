@@ -27,7 +27,7 @@ export default function ForgotPasswordPage() {
       const { error } = await supabase.auth.resetPasswordForEmail(
         email.trim(),
         {
-          redirectTo: `${window.location.origin}/reset-password`,
+          redirectTo: 'https://gamefrom.vercel.app/reset-password',
         }
       );
 
