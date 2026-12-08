@@ -204,11 +204,9 @@ export default function HomePage() {
               <ShoppingCart size={16} /> Sepetim
             </Link>
 
-            {user && (
-              <Link href="/messages" className="headerBtn">
-                <MessageCircle size={16} /> Mesajlarım
-              </Link>
-            )}
+            <Link href="/messages" className="headerBtn">
+              <MessageCircle size={16} /> Mesajlarım
+            </Link>
 
             <Link href={user ? '/profile' : '/login'} className="headerBtn">
               <UserRound size={16} />
@@ -237,11 +235,9 @@ export default function HomePage() {
         {mobileMenu && (
           <div className="md:hidden p-5 border-t border-white/10 flex flex-col gap-4">
             <Link href="/cart">Sepetim</Link>
-            {user && (
-              <Link href="/messages" className="flex items-center gap-2">
-                <MessageCircle size={17} /> Mesajlarım
-              </Link>
-            )}
+            <Link href="/messages" className="flex items-center gap-2">
+              <MessageCircle size={17} /> Mesajlarım
+            </Link>
             <Link href={user ? '/profile' : '/login'}>Hesabım</Link>
             <Link href="/register">Kayıt Ol</Link>
             <Link href="/sell">İlan Ver</Link>
