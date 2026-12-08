@@ -2,56 +2,40 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import type { FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  Search,
-  ShoppingCart,
-  UserRound,
-  Gamepad2,
-  ShieldCheck,
-  Zap,
-  ChevronRight,
-  ArrowRight,
-  Menu,
-  X,
-  Package,
-  Coins,
-  Gem,
-  Monitor,
+  Search, ShoppingCart, UserRound, Gamepad2,
+  Coins, Gem, ShieldCheck, ChevronRight,
+  SlidersHorizontal, ArrowRight, X
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+
 type Product = {
   id: string | number;
   title: string;
-  description?: string | null;
-  category?: string | null;
-  game?: string | null;
+  game?: string;
+  category?: string;
   price: number;
-  stock?: number | null;
-  image_url?: string | null;
-  image_urls?: string[] | null;
-  seller?: string | null;
-  created_at?: string | null;
+  image?: string;
+  image_url?: string;
+  image_urls?: string[];
+  seller?: string;
+  description?: string;
+  status?: string;
 };
 
 const categories = [
-  { label: 'Tümü', value: '', icon: Package },
-  { label: 'Oyun Parası', value: 'Oyun Parası', icon: Coins },
-  { label: 'Oyun Hesapları', value: 'Oyun Hesapları', icon: UserRound },
-  { label: 'Skin ve Item', value: 'Skin & Item', icon: Gem },
+  { name: 'Oyun Parası', desc: 'UC, VP ve oyun içi para', icon: Coins, value: 'Oyun Parası' },
+  { name: 'Oyun Hesapları', desc: 'Hazır oyun hesapları', icon: Gamepad2, value: 'Oyun Hesapları' },
+  { name: 'Skin ve Item', desc: 'Özel kostümler ve itemler', icon: Gem, value: 'Skin ve Item' },
 ];
 
-const popularGames = [
-  { name: 'PUBG Mobile', symbol: '🎯', color: '#8d5b26' },
-  { name: 'Valorant', symbol: '⚔️', color: '#862d46' },
-  { name: 'CS2', symbol: '💥', color: '#886b36' },
-  { name: 'Fortnite', symbol: '🌌', color: '#5142a3' },
-  { name: 'Roblox', symbol: '🎮', color: '#444b59' },
-  { name: 'Minecraft', symbol: '⛏️', color: '#386d45' },
-  { name: 'League of Legends', symbol: '🛡️', color: '#345b83' },
-  { name: 'Free Fire', symbol: '🔥', color: '#a54d30' },
+const games = [
+  { name: 'Valorant', desc: 'Hesaplar ve VP', image: 'https://images.unsplash.com/photo-1542751371-adc38448a05e?w=800&q=85' },
+  { name: 'PUBG Mobile', desc: 'UC ve hesaplar', image: 'https://images.unsplash.com/photo-1542751371-adc38448a05e?w=800&q=85' },
+  { name: 'CS2', desc: 'Skin ve itemler', image: 'https://images.unsplash.com/photo-1593305841991-05c297ba4575?w=800&q=85' },
+  { name: 'Minecraft', desc: 'Hesaplar ve ürünler', image: 'https://images.unsplash.com/photo-1607513746994-51f730a44832?w=800&q=85' },
 ];
 
 export default function HomePage() {
@@ -59,1416 +43,501 @@ export default function HomePage() {
 
   const [products, setProducts] = useState<Product[]>([]);
   const [query, setQuery] = useState('');
-  const [user, setUser] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [category, setCategory] = useState('');
+  const [minPrice, setMinPrice] = useState('');
+  const [maxPrice, setMaxPrice] = useState('');
+  const [sort, setSort] = useState('new');
   const [loading, setLoading] = useState(true);
+  const [user, setUser] = useState(false);
+  const [mobileMenu, setMobileMenu] = useState(false);
 
   useEffect(() => {
-    let active = true;
-
-    async function loadPage() {
+    async function load() {
       if (!supabase) {
         setLoading(false);
         return;
       }
 
-      const [productResult, userResult] = await Promise.all([
+      const [result, auth] = await Promise.all([
         supabase
           .from('products')
           .select('*')
           .eq('status', 'approved')
           .order('id', { ascending: false })
-          .limit(12),
-        supabase.auth.getUser(),
+          .limit(100),
+        supabase.auth.getUser()
       ]);
 
-      if (!active) return;
-
-      if (!productResult.error) {
-        setProducts((productResult.data || []) as Product[]);
+      if (!result.error) {
+        setProducts((result.data || []) as Product[]);
       } else {
-        console.error('İlanlar yüklenemedi:', productResult.error);
+        console.error(result.error);
       }
 
-      setUser(!!userResult.data.user);
+      setUser(!!auth.data.user);
       setLoading(false);
     }
 
-    loadPage();
-
-    return () => {
-      active = false;
-    };
+    load();
   }, []);
 
-  function goSearch(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-
-    const params = new URLSearchParams();
-
-    if (query.trim()) {
-      params.set('q', query.trim());
-    }
-
-    router.push(`/search?${params.toString()}`);
+  function search() {
+    router.push(`/search?q=${encodeURIComponent(query.trim())}`);
   }
 
-  function goCategory(category: string) {
-    const params = new URLSearchParams();
-
-    if (category) {
-      params.set('category', category);
-    }
-
-    router.push(`/search?${params.toString()}`);
+  function openCategory(value: string) {
+    router.push(
+      value
+        ? `/search?category=${encodeURIComponent(value)}`
+        : '/search'
+    );
   }
 
-  function goGame(game: string) {
-    router.push(`/search?q=${encodeURIComponent(game)}`);
+  function openGame(name: string) {
+    router.push(`/search?q=${encodeURIComponent(name)}`);
   }
 
-  function getImage(product: Product) {
-    return product.image_urls?.[0] || product.image_url || '';
+  function imageOf(p: Product) {
+    return p.image_urls?.[0] || p.image_url || p.image || '';
   }
 
-  function formatPrice(price: number) {
+  function priceOf(price: number) {
     return Number(price).toLocaleString('tr-TR', {
       style: 'currency',
       currency: 'TRY',
-      maximumFractionDigits: 2,
+      maximumFractionDigits: 2
     });
   }
 
+  const filtered = products
+    .filter(p => !category || p.category === category)
+    .filter(p => !minPrice || p.price >= Number(minPrice))
+    .filter(p => !maxPrice || p.price <= Number(maxPrice))
+    .filter(p => {
+      const q = query.toLocaleLowerCase('tr-TR');
+      return !q ||
+        p.title?.toLocaleLowerCase('tr-TR').includes(q) ||
+        p.game?.toLocaleLowerCase('tr-TR').includes(q);
+    })
+    .sort((a, b) => {
+      if (sort === 'cheap') return a.price - b.price;
+      if (sort === 'expensive') return b.price - a.price;
+      return 0;
+    });
+
   return (
-    <main className="homePage">
+    <main className="min-h-screen bg-[#09090f] text-white">
+
+      {/* ÜST BİLGİ */}
+      <div className="bg-[#191326] border-b border-white/5">
+        <div className="max-w-[1400px] mx-auto px-5 py-2 flex justify-between text-xs text-gray-400">
+          <span>🎮 Türkiye'nin oyun pazaryeri</span>
+          <span>GameFrom dünyasına hoş geldin!</span>
+        </div>
+      </div>
 
       {/* HEADER */}
-      <header className="mainHeader">
-        <div className="headerInner">
+      <header className="sticky top-0 z-50 bg-[#100e17]/95 backdrop-blur border-b border-white/10">
+        <div className="max-w-[1400px] mx-auto px-5 min-h-[75px] flex items-center gap-6">
 
-          <Link href="/" className="brand">
+          <Link href="/" className="shrink-0">
             <img
               src="/gamefrom-logo.png"
               alt="GameFrom"
+              className="w-[145px] h-[48px] object-contain"
             />
           </Link>
 
-          <nav className="desktopNav">
-            <Link href="/">Ana Sayfa</Link>
-            <button onClick={() => goCategory('Oyun Parası')}>
-              Oyun Parası
-            </button>
-            <button onClick={() => goCategory('Oyun Hesapları')}>
-              Oyun Hesapları
-            </button>
-            <button onClick={() => goCategory('Skin & Item')}>
-              Skin & Item
-            </button>
-          </nav>
+          <form
+            onSubmit={e => {
+              e.preventDefault();
+              search();
+            }}
+            className="flex-1 flex items-center bg-[#1c1925] border border-white/10 rounded-xl px-4 h-12"
+          >
+            <Search size={18} className="text-gray-500" />
+            <input
+              value={query}
+              onChange={e => setQuery(e.target.value)}
+              placeholder="Oyun, ürün veya ilan ara..."
+              className="w-full bg-transparent outline-none px-3 text-sm"
+            />
+            {query && (
+              <button type="button" onClick={() => setQuery('')}>
+                <X size={16} />
+              </button>
+            )}
+          </form>
 
-          <div className="headerActions">
-            <Link href="/cart" className="cartButton">
-              <ShoppingCart size={18} />
-              <span>Sepetim</span>
+          <div className="hidden md:flex items-center gap-2">
+            <Link href="/cart" className="headerBtn">
+              <ShoppingCart size={16} /> Sepetim
             </Link>
 
-            {user ? (
-              <Link href="/profile" className="accountButton">
-                <UserRound size={18} />
-                <span>Hesabım</span>
+            <Link href={user ? '/profile' : '/login'} className="headerBtn">
+              <UserRound size={16} /> {user ? 'Hesabım' : 'Giriş Yap'}
+            </Link>
+
+            {!user && (
+              <Link href="/register" className="headerBtn">
+                Kayıt Ol
               </Link>
-            ) : (
-              <>
-                <Link href="/login" className="loginButton">
-                  Giriş Yap
-                </Link>
-                <Link href="/register" className="registerButton">
-                  Kayıt Ol
-                </Link>
-              </>
             )}
+
+            <Link href="/sell" className="bg-purple-600 hover:bg-purple-500 px-5 py-3 rounded-xl text-sm font-bold whitespace-nowrap">
+              + İlan Ver
+            </Link>
           </div>
 
           <button
-            className="mobileMenuButton"
-            onClick={() => setMenuOpen(!menuOpen)}
-            aria-label="Menüyü aç"
+            className="md:hidden p-2"
+            onClick={() => setMobileMenu(!mobileMenu)}
           >
-            {menuOpen ? <X /> : <Menu />}
+            {mobileMenu ? <X /> : <SlidersHorizontal />}
           </button>
         </div>
 
-        {menuOpen && (
-          <div className="mobileMenu">
-            <Link href="/">Ana Sayfa</Link>
-            <button onClick={() => goCategory('')}>Tümü</button>
-            <button onClick={() => goCategory('Oyun Parası')}>Oyun Parası</button>
-            <button onClick={() => goCategory('Oyun Hesapları')}>Oyun Hesapları</button>
-            <button onClick={() => goCategory('Skin & Item')}>Skin ve Item</button>
+        {mobileMenu && (
+          <div className="md:hidden p-5 border-t border-white/10 flex flex-col gap-4">
             <Link href="/cart">Sepetim</Link>
-            <Link href={user ? '/profile' : '/login'}>
-              {user ? 'Hesabım' : 'Giriş Yap'}
-            </Link>
+            <Link href={user ? '/profile' : '/login'}>{user ? 'Hesabım' : 'Giriş Yap'}</Link>
+            <Link href="/register">Kayıt Ol</Link>
+            <Link href="/sell">İlan Ver</Link>
           </div>
         )}
+
+        <nav className="max-w-[1400px] mx-auto px-5 flex gap-8 h-12 items-center overflow-x-auto">
+          {['Tümü', 'Oyun Parası', 'Oyun Hesapları', 'Skin ve Item'].map(item => (
+            <button
+              key={item}
+              onClick={() => openCategory(item === 'Tümü' ? '' : item)}
+              className="text-sm text-gray-400 hover:text-purple-300 whitespace-nowrap"
+            >
+              {item}
+            </button>
+          ))}
+        </nav>
       </header>
 
       {/* HERO */}
-      <section className="hero">
-        <div className="heroGlow" />
+      <section className="max-w-[1400px] mx-auto px-5 pt-8">
+        <div className="relative overflow-hidden rounded-[24px] border border-purple-500/20 bg-gradient-to-r from-[#28143e] via-[#191327] to-[#101019] min-h-[390px] grid md:grid-cols-2 items-center">
 
-        <div className="heroContent">
-          <div className="heroBadge">
-            <span className="liveDot" />
-            TÜRKİYE'NİN OYUN PAZARYERİ
-          </div>
+          <div className="p-8 md:p-14 relative z-10">
+            <span className="inline-block bg-purple-500/15 text-purple-300 rounded-full px-4 py-2 text-xs font-bold mb-6">
+              ● GAMEFROM PAZARYERİ
+            </span>
 
-          <h1>
-            Oyun dünyasında
-            <br />
-            aradığın her şey
-            <br />
-            <span>tek bir yerde.</span>
-          </h1>
+            <h1 className="text-4xl md:text-6xl font-black leading-tight tracking-tight">
+              Oyun dünyasının
+              <br />
+              <span className="text-purple-400">yeni pazarı.</span>
+            </h1>
 
-          <p>
-            Oyun paraları, hesaplar, skinler ve dijital ürünler.
-            Keşfet, karşılaştır ve GameFrom'da alışverişe başla.
-          </p>
+            <p className="text-gray-300 mt-5 max-w-lg leading-7 text-sm md:text-base">
+              Oyun hesapları, oyun paraları, özel skinler ve dijital ürünler.
+              Aradığın her şey tek bir pazaryerinde.
+            </p>
 
-          <form className="heroSearch" onSubmit={goSearch}>
-            <Search size={22} />
-
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Oyun, ürün veya ilan ara..."
-            />
-
-            <button type="submit">
-              Ara <ArrowRight size={17} />
-            </button>
-          </form>
-
-          <div className="heroSuggestions">
-            <span>Popüler:</span>
-            {['PUBG UC', 'Valorant VP', 'CS2 Skin', 'Oyun hesabı'].map((item) => (
+            <div className="flex flex-wrap gap-3 mt-7">
               <button
-                key={item}
-                onClick={() => {
-                  setQuery(item);
-                  router.push(`/search?q=${encodeURIComponent(item)}`);
-                }}
+                onClick={() => document.getElementById('ilanlar')?.scrollIntoView({ behavior: 'smooth' })}
+                className="bg-purple-600 hover:bg-purple-500 rounded-xl px-6 py-4 font-bold text-sm"
               >
-                {item}
+                Ürünleri keşfet →
               </button>
-            ))}
-          </div>
 
-          <div className="heroStats">
-            <div>
-              <strong>7/24</strong>
-              <span>Online pazaryeri</span>
+              <Link href="/sell" className="border border-white/20 hover:bg-white/5 rounded-xl px-7 py-4 font-bold text-sm">
+                Satış yap
+              </Link>
             </div>
-            <div>
-              <strong>Kolay</strong>
-              <span>İlan oluşturma</span>
-            </div>
-            <div>
-              <strong>Hızlı</strong>
-              <span>Ürün keşfi</span>
-            </div>
-          </div>
-        </div>
 
-        <div className="heroArtwork">
-          <div className="artCircle circleOne" />
-          <div className="artCircle circleTwo" />
-
-          <div className="gameArtworkCard mainArtwork">
-            <div className="artTop">
-              <span>GAMEFROM</span>
-              <span className="artOnline">● ONLINE</span>
-            </div>
-            <div className="artGamepad">
-              <Gamepad2 size={108} strokeWidth={1.1} />
-            </div>
-            <div className="artBottom">
-              <strong>GAME MARKETPLACE</strong>
-              <span>OYUNUNU KEŞFET</span>
+            <div className="flex gap-6 mt-7 text-xs text-gray-300">
+              <span>✓ Geniş ürün seçeneği</span>
+              <span>✓ Kolay alışveriş</span>
             </div>
           </div>
 
-          <div className="floatingCard floatingTop">
-            <Coins size={23} />
-            <div>
-              <strong>Oyun Paraları</strong>
-              <span>Hızlı keşfet</span>
-            </div>
-          </div>
-
-          <div className="floatingCard floatingBottom">
-            <ShieldCheck size={23} />
-            <div>
-              <strong>GameFrom</strong>
-              <span>Oyuncuların pazaryeri</span>
-            </div>
+          <div className="p-6 md:p-12">
+            <img
+              src="/gamefrom-login-hero.png"
+              alt="GameFrom oyun dünyası"
+              className="w-full h-[250px] md:h-[290px] object-cover rounded-2xl border border-white/10 shadow-2xl"
+            />
           </div>
         </div>
       </section>
 
-      {/* CATEGORY */}
-      <section className="section categorySection">
-        <div className="sectionHeading">
-          <div>
-            <span className="sectionEyebrow">ALIŞVERİŞE BAŞLA</span>
-            <h2>Kategorileri keşfet</h2>
-            <p>Aradığın dijital ürüne kolayca ulaş.</p>
-          </div>
+      {/* POPÜLER OYUNLAR */}
+      <section className="max-w-[1400px] mx-auto px-5 pt-12">
+        <div className="mb-6">
+          <span className="text-purple-400 text-[10px] font-black tracking-[3px]">OYUNUNU KEŞFET</span>
+          <h2 className="text-3xl font-black mt-2">Popüler oyunlar</h2>
         </div>
 
-        <div className="categoryGrid">
-          {categories.map((item, index) => {
-            const Icon = item.icon;
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          {games.map(game => (
+            <button
+              key={game.name}
+              onClick={() => openGame(game.name)}
+              className="relative overflow-hidden rounded-2xl h-[180px] md:h-[205px] text-left group border border-white/10"
+            >
+              <img
+                src={game.image}
+                alt={game.name}
+                className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition duration-300"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-transparent" />
+              <div className="absolute bottom-0 p-4">
+                <h3 className="font-black text-lg">{game.name}</h3>
+                <p className="text-xs text-gray-300 mt-1">{game.desc}</p>
+              </div>
+              <span className="absolute right-4 top-4 bg-black/40 rounded-full p-2">↗</span>
+            </button>
+          ))}
+        </div>
+      </section>
 
+      {/* KATEGORİLER */}
+      <section className="max-w-[1400px] mx-auto px-5 pt-12">
+        <span className="text-purple-400 text-[10px] font-black tracking-[3px]">ALIŞVERİŞ</span>
+        <h2 className="text-3xl font-black mt-2 mb-6">Kategoriler</h2>
+
+        <div className="grid md:grid-cols-3 gap-4">
+          {categories.map(item => {
+            const Icon = item.icon;
             return (
               <button
-                key={item.label}
-                className={`categoryCard category${index}`}
-                onClick={() => goCategory(item.value)}
+                key={item.name}
+                onClick={() => openCategory(item.value)}
+                className="flex items-center gap-5 text-left p-6 rounded-2xl bg-[#15121e] border border-white/10 hover:border-purple-500 transition"
               >
-                <div className="categoryIcon">
-                  <Icon size={27} />
-                </div>
-
+                <Icon size={30} className="text-purple-300" />
                 <div>
-                  <h3>{item.label}</h3>
-                  <span>İlanları keşfet <ArrowRight size={14} /></span>
+                  <h3 className="font-bold">{item.name}</h3>
+                  <p className="text-xs text-gray-500 mt-2">{item.desc}</p>
                 </div>
-
-                <ChevronRight className="categoryArrow" size={20} />
+                <ArrowRight className="ml-auto text-purple-400" />
               </button>
             );
           })}
         </div>
       </section>
 
-      {/* POPULAR GAMES */}
-      <section className="section gamesSection">
-        <div className="sectionHeading">
-          <div>
-            <span className="sectionEyebrow">OYUNUNU SEÇ</span>
-            <h2>Popüler oyunlar</h2>
-            <p>Favori oyununu seç, ilgili ilanları görüntüle.</p>
-          </div>
-        </div>
+      {/* İLANLAR */}
+      <section id="ilanlar" className="max-w-[1400px] mx-auto px-5 pt-14 pb-12">
+        <span className="text-purple-400 text-[10px] font-black tracking-[3px]">GAMEFROM VİTRİNİ</span>
+        <h2 className="text-3xl font-black mt-2">Oyun ilanları</h2>
+        <p className="text-gray-500 text-sm mt-2 mb-7">Aradığın ürünü bul, ilanları karşılaştır.</p>
 
-        <div className="gamesGrid">
-          {popularGames.map((game) => (
-            <button
-              key={game.name}
-              className="gameCard"
-              onClick={() => goGame(game.name)}
-            >
-              <div
-                className="gameImage"
-                style={{ background: `linear-gradient(145deg, ${game.color}, #11111b)` }}
+        <div className="grid lg:grid-cols-[255px_1fr] gap-6">
+
+          {/* SOL FİLTRE */}
+          <aside className="bg-[#15121e] border border-white/10 rounded-2xl p-5 h-fit">
+            <div className="flex justify-between items-center mb-6">
+              <h3 className="font-black">Filtreler</h3>
+              <button
+                onClick={() => {
+                  setCategory('');
+                  setMinPrice('');
+                  setMaxPrice('');
+                  setSort('new');
+                }}
+                className="text-purple-400 text-xs"
               >
-                <span>{game.symbol}</span>
+                Temizle
+              </button>
+            </div>
+
+            <h4 className="font-bold text-sm mb-4">Kategoriler</h4>
+
+            <div className="space-y-4 mb-7">
+              {['Tümü', ...categories.map(c => c.value)].map(item => (
+                <label key={item} className="flex gap-3 items-center text-sm text-gray-300 cursor-pointer">
+                  <input
+                    type="radio"
+                    checked={category === (item === 'Tümü' ? '' : item)}
+                    onChange={() => setCategory(item === 'Tümü' ? '' : item)}
+                    className="accent-purple-500"
+                  />
+                  {item}
+                </label>
+              ))}
+            </div>
+
+            <div className="border-t border-white/10 pt-6">
+              <h4 className="font-bold text-sm mb-4">Fiyat aralığı</h4>
+              <div className="space-y-3">
+                <input
+                  type="number"
+                  value={minPrice}
+                  onChange={e => setMinPrice(e.target.value)}
+                  placeholder="Minimum ₺"
+                  className="filterInput"
+                />
+                <input
+                  type="number"
+                  value={maxPrice}
+                  onChange={e => setMaxPrice(e.target.value)}
+                  placeholder="Maksimum ₺"
+                  className="filterInput"
+                />
               </div>
+            </div>
 
-              <div className="gameInfo">
-                <strong>{game.name}</strong>
-                <span>İlanları gör <ArrowRight size={13} /></span>
-              </div>
-            </button>
-          ))}
-        </div>
-      </section>
-
-      {/* PRODUCTS */}
-      <section className="section productsSection">
-        <div className="sectionHeading productHeading">
-          <div>
-            <span className="sectionEyebrow">GAMEFROM VİTRİNİ</span>
-            <h2>Son eklenen ilanlar</h2>
-            <p>Oyuncuların satışa sunduğu güncel ürünler.</p>
-          </div>
-
-          <button
-            className="allProductsButton"
-            onClick={() => goCategory('')}
-          >
-            Tüm ilanlar <ArrowRight size={16} />
-          </button>
-        </div>
-
-        {loading ? (
-          <div className="loadingBox">İlanlar yükleniyor...</div>
-        ) : products.length === 0 ? (
-          <div className="emptyBox">
-            <Gamepad2 size={44} />
-            <h3>Henüz ilan bulunmuyor</h3>
-            <p>Yeni ilanlar yayınlandığında burada görünecek.</p>
-            <Link href="/sell">İlk ilanını oluştur <ArrowRight size={15} /></Link>
-          </div>
-        ) : (
-          <div className="productsGrid">
-            {products.map((product) => (
-              <Link
-                href={`/product/${product.id}`}
-                className="productCard"
-                key={product.id}
+            <div className="border-t border-white/10 pt-6 mt-6">
+              <h4 className="font-bold text-sm mb-4">Sıralama</h4>
+              <select
+                value={sort}
+                onChange={e => setSort(e.target.value)}
+                className="filterInput"
               >
-                <div className="productImage">
-                  {getImage(product) ? (
-                    <img
-                      src={getImage(product)}
-                      alt={product.title}
-                    />
-                  ) : (
-                    <div className="noImage">
-                      <Gamepad2 size={42} />
+                <option value="new">En yeni</option>
+                <option value="cheap">En düşük fiyat</option>
+                <option value="expensive">En yüksek fiyat</option>
+              </select>
+            </div>
+          </aside>
+
+          {/* ÜRÜN ALANI */}
+          <div>
+            <div className="flex justify-between items-center mb-5">
+              <span className="text-sm text-gray-400">
+                <strong className="text-white">{filtered.length}</strong> ilan bulundu
+              </span>
+              <button
+                onClick={() => {
+                  setCategory('');
+                  setMinPrice('');
+                  setMaxPrice('');
+                }}
+                className="text-purple-400 text-xs"
+              >
+                Filtreleri sıfırla
+              </button>
+            </div>
+
+            {loading ? (
+              <div className="rounded-2xl bg-[#15121e] p-16 text-center text-gray-400">
+                İlanlar yükleniyor...
+              </div>
+            ) : filtered.length === 0 ? (
+              <div className="rounded-2xl bg-[#15121e] border border-white/10 p-16 text-center">
+                <Gamepad2 size={42} className="mx-auto text-purple-400 mb-5" />
+                <h3 className="font-bold text-xl">İlan bulunamadı</h3>
+                <p className="text-gray-500 text-sm mt-3">Filtrelerini değiştirebilir veya yeni bir arama yapabilirsin.</p>
+                <button
+                  onClick={() => {
+                    setCategory('');
+                    setMinPrice('');
+                    setMaxPrice('');
+                  }}
+                  className="mt-6 bg-purple-600 rounded-xl px-6 py-3 font-bold"
+                >
+                  Filtreleri temizle
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 xl:grid-cols-3 gap-5">
+                {filtered.map(p => (
+                  <Link
+                    key={p.id}
+                    href={`/product/${p.id}`}
+                    className="bg-[#15121e] border border-white/10 rounded-2xl overflow-hidden hover:border-purple-500 transition group"
+                  >
+                    <div className="h-[155px] md:h-[190px] bg-[#201b2b] overflow-hidden">
+                      {imageOf(p) ? (
+                        <img
+                          src={imageOf(p)}
+                          alt={p.title}
+                          className="w-full h-full object-cover group-hover:scale-105 transition"
+                        />
+                      ) : (
+                        <div className="h-full flex items-center justify-center">
+                          <Gamepad2 size={42} className="text-purple-400" />
+                        </div>
+                      )}
                     </div>
-                  )}
 
-                  <span className="productBadge">GAMEFROM</span>
-                </div>
-
-                <div className="productInfo">
-                  <span className="productGame">
-                    {product.game || product.category || 'Dijital Ürün'}
-                  </span>
-
-                  <h3>{product.title}</h3>
-
-                  <div className="productFooter">
-                    <strong>{formatPrice(product.price)}</strong>
-                    <span>İncele <ArrowRight size={14} /></span>
-                  </div>
-                </div>
-              </Link>
-            ))}
+                    <div className="p-4">
+                      <span className="text-purple-400 text-xs">{p.game || p.category}</span>
+                      <h3 className="font-bold mt-2 text-sm min-h-10">{p.title}</h3>
+                      <div className="border-t border-white/10 mt-4 pt-4 flex justify-between items-center">
+                        <strong className="text-purple-300">{priceOf(p.price)}</strong>
+                        <span className="text-gray-400 text-xs">İncele →</span>
+                      </div>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            )}
           </div>
-        )}
+        </div>
       </section>
 
-      {/* SELL BANNER */}
-      <section className="sellBanner">
-        <div>
-          <span className="sectionEyebrow">GAMEFROM SATICI MERKEZİ</span>
-          <h2>Sen de satışa başla.</h2>
-          <p>İlanını oluştur, oyun topluluğuyla buluş.</p>
+      {/* SATIŞ BANNER */}
+      <section className="max-w-[1400px] mx-auto px-5 pb-16">
+        <div className="rounded-2xl bg-gradient-to-r from-[#28143e] to-[#15111e] border border-purple-500/20 p-8 md:p-10 flex flex-col md:flex-row justify-between items-center gap-6">
+          <div>
+            <span className="text-purple-300 text-[10px] font-black tracking-[3px]">GAMEFROM'DA SATIŞ YAP</span>
+            <h2 className="text-3xl font-black mt-3">Oyun ürünlerini sen de sat!</h2>
+            <p className="text-gray-400 text-sm mt-3">İlanını oluştur ve oyun topluluğuna ulaş.</p>
+          </div>
+          <Link href="/sell" className="bg-purple-600 hover:bg-purple-500 rounded-xl px-7 py-4 font-bold text-sm whitespace-nowrap">
+            Ücretsiz ilan oluştur →
+          </Link>
         </div>
-
-        <Link href="/sell">
-          Ücretsiz İlan Oluştur <ArrowRight size={17} />
-        </Link>
       </section>
 
       {/* FOOTER */}
-      <footer className="footer">
-        <div className="footerTop">
-          <div className="footerBrand">
-            <Link href="/">
-              <img src="/gamefrom-logo.png" alt="GameFrom" />
-            </Link>
-            <p>Türkiye'nin oyun pazaryeri.</p>
+      <footer className="bg-[#11101a] border-t border-white/10">
+        <div className="max-w-[1400px] mx-auto px-5 py-10">
+          <div className="flex flex-col md:flex-row justify-between gap-7">
+            <div>
+              <img src="/gamefrom-logo.png" alt="GameFrom" className="w-[130px] h-[45px] object-contain" />
+              <p className="text-gray-500 text-xs mt-4">Türkiye'nin oyun pazaryeri.</p>
+            </div>
+            <div className="flex flex-wrap gap-6 text-xs text-gray-400">
+              <Link href="/terms">Kullanım şartları</Link>
+              <Link href="/privacy">Gizlilik</Link>
+              <Link href="/kvkk">KVKK</Link>
+              <Link href="/cookies">Çerez politikası</Link>
+            </div>
           </div>
-
-          <div className="footerLinks">
-            <Link href="/terms">Kullanım Şartları</Link>
-            <Link href="/privacy">Gizlilik Politikası</Link>
-            <Link href="/kvkk">KVKK</Link>
-            <Link href="/cookies">Çerez Politikası</Link>
+          <div className="border-t border-white/10 mt-8 pt-6 text-xs text-gray-600">
+            © 2026 GameFrom. Tüm hakları saklıdır.
           </div>
-        </div>
-
-        <div className="footerBottom">
-          © {new Date().getFullYear()} GameFrom. Tüm hakları saklıdır.
         </div>
       </footer>
 
       <style jsx>{`
-        .homePage {
-          min-height: 100vh;
-          background: #090910;
-          color: #f7f5fc;
-          overflow: hidden;
-        }
-
-        .mainHeader {
-          position: sticky;
-          top: 0;
-          z-index: 50;
-          background: rgba(12, 11, 19, .96);
-          backdrop-filter: blur(16px);
-          border-bottom: 1px solid rgba(255,255,255,.08);
-        }
-
-        .headerInner {
-          max-width: 1400px;
-          height: 76px;
-          margin: auto;
-          padding: 0 30px;
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 25px;
-        }
-
-        .brand {
-          display: flex;
-          align-items: center;
-          width: 145px;
-          height: 52px;
-          flex-shrink: 0;
-          overflow: hidden;
-        }
-
-        .brand img {
-          display: block;
-          width: 145px;
-          height: 45px;
-          object-fit: contain;
-          object-position: left center;
-        }
-
-        .desktopNav {
-          display: flex;
-          align-items: center;
-          gap: 28px;
-        }
-
-        .desktopNav a,
-        .desktopNav button {
-          background: none;
-          border: none;
-          color: #aaa5b8;
-          font-size: 13px;
-          font-weight: 600;
-          cursor: pointer;
-          text-decoration: none;
-        }
-
-        .desktopNav a:hover,
-        .desktopNav button:hover {
-          color: #bd91ff;
-        }
-
-        .headerActions {
-          display: flex;
-          align-items: center;
-          gap: 10px;
-        }
-
-        .cartButton,
-        .accountButton,
-        .loginButton,
-        .registerButton {
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          gap: 8px;
-          padding: 11px 15px;
-          border-radius: 9px;
-          font-size: 12px;
-          font-weight: 700;
-          text-decoration: none;
-          white-space: nowrap;
-        }
-
-        .cartButton {
-          background: #191724;
-          border: 1px solid #302a40;
-          color: #eee9fa;
-        }
-
-        .accountButton,
-        .loginButton {
-          background: #191724;
-          color: white;
-        }
-
-        .registerButton {
-          background: #853cff;
-          color: white;
-        }
-
-        .mobileMenuButton,
-        .mobileMenu {
-          display: none;
-        }
-
-        .hero {
-          position: relative;
-          min-height: 540px;
-          max-width: 1400px;
-          margin: auto;
-          padding: 85px 55px 75px;
-          display: grid;
-          grid-template-columns: 1.1fr .9fr;
-          align-items: center;
-          gap: 30px;
-        }
-
-        .heroGlow {
-          position: absolute;
-          right: 5%;
-          top: 5%;
-          width: 550px;
-          height: 450px;
-          background: radial-gradient(ellipse, rgba(119,55,209,.2), transparent 70%);
-          pointer-events: none;
-        }
-
-        .heroContent {
-          position: relative;
-          z-index: 2;
-        }
-
-        .heroBadge {
-          display: inline-flex;
-          align-items: center;
-          gap: 9px;
-          background: #191426;
-          border: 1px solid #42305e;
-          color: #c4a0ff;
-          padding: 10px 14px;
-          border-radius: 30px;
-          font-size: 10px;
-          font-weight: 900;
-          letter-spacing: 1.5px;
-          margin-bottom: 25px;
-        }
-
-        .liveDot {
-          width: 7px;
-          height: 7px;
-          background: #a56aff;
-          border-radius: 50%;
-          box-shadow: 0 0 12px #a56aff;
-        }
-
-        .hero h1 {
-          font-size: clamp(40px, 5vw, 67px);
-          font-weight: 900;
-          letter-spacing: -2.8px;
-          line-height: 1.12;
-          margin: 0;
-        }
-
-        .hero h1 span {
-          color: #a66aff;
-        }
-
-        .heroContent > p {
-          max-width: 540px;
-          color: #aaa5b8;
-          font-size: 15px;
-          line-height: 1.8;
-          margin: 23px 0;
-        }
-
-        .heroSearch {
-          max-width: 590px;
-          height: 65px;
-          padding: 7px 8px 7px 18px;
-          background: #171522;
-          border: 1px solid #393047;
-          border-radius: 13px;
-          display: flex;
-          align-items: center;
-          gap: 12px;
-        }
-
-        .heroSearch > svg {
-          color: #a68bce;
-          flex-shrink: 0;
-        }
-
-        .heroSearch input {
-          min-width: 0;
-          flex: 1;
-          background: transparent;
-          border: none;
-          outline: none;
-          color: white;
-          font-size: 13px;
-        }
-
-        .heroSearch input::placeholder {
-          color: #817b91;
-        }
-
-        .heroSearch button {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          border: none;
-          background: #853cff;
-          color: white;
-          height: 48px;
-          padding: 0 19px;
-          border-radius: 9px;
-          font-weight: 800;
-          cursor: pointer;
-        }
-
-        .heroSuggestions {
-          display: flex;
-          align-items: center;
-          flex-wrap: wrap;
-          gap: 9px;
-          margin-top: 15px;
-        }
-
-        .heroSuggestions > span {
-          color: #827c91;
-          font-size: 11px;
-        }
-
-        .heroSuggestions button {
-          background: transparent;
-          border: none;
-          color: #b7aec8;
-          font-size: 11px;
-          cursor: pointer;
-        }
-
-        .heroSuggestions button:hover {
-          color: #c59dff;
-        }
-
-        .heroStats {
-          display: flex;
-          gap: 45px;
-          margin-top: 45px;
-        }
-
-        .heroStats div {
-          display: flex;
-          flex-direction: column;
-          gap: 5px;
-        }
-
-        .heroStats strong {
-          font-size: 19px;
-          font-weight: 900;
-        }
-
-        .heroStats span {
-          color: #858095;
-          font-size: 11px;
-        }
-
-        .heroArtwork {
-          position: relative;
-          min-height: 390px;
-          display: flex;
-          justify-content: center;
-          align-items: center;
-        }
-
-        .artCircle {
-          position: absolute;
-          border-radius: 50%;
-          border: 1px solid rgba(166,106,255,.2);
-        }
-
-        .circleOne {
-          width: 390px;
-          height: 390px;
-        }
-
-        .circleTwo {
-          width: 300px;
-          height: 300px;
-          border-style: dashed;
-        }
-
-        .gameArtworkCard {
-          position: relative;
-          z-index: 1;
-          width: 300px;
-          height: 330px;
-          padding: 23px;
-          border: 1px solid #65418d;
-          border-radius: 22px;
-          background: linear-gradient(145deg, #29203e, #11111d 75%);
-          box-shadow: 0 25px 90px rgba(116,52,203,.2);
-          display: flex;
-          flex-direction: column;
-          justify-content: space-between;
-          transform: rotate(-4deg);
-        }
-
-        .artTop {
-          display: flex;
-          justify-content: space-between;
-          font-size: 10px;
-          font-weight: 900;
-          letter-spacing: 1.5px;
-        }
-
-        .artOnline {
-          color: #a7edba;
-          font-size: 9px;
-        }
-
-        .artGamepad {
-          height: 180px;
-          display: grid;
-          place-items: center;
-          color: #c19aff;
-          filter: drop-shadow(0 0 35px rgba(159,91,255,.5));
-        }
-
-        .artBottom {
-          display: flex;
-          flex-direction: column;
-          gap: 8px;
-        }
-
-        .artBottom strong {
-          font-size: 16px;
-          letter-spacing: 2px;
-        }
-
-        .artBottom span {
-          color: #9f83c4;
-          font-size: 10px;
-          letter-spacing: 3px;
-        }
-
-        .floatingCard {
-          position: absolute;
-          z-index: 2;
-          display: flex;
-          align-items: center;
-          gap: 12px;
-          padding: 15px;
-          background: #1c1828;
-          border: 1px solid #47365d;
-          border-radius: 13px;
-          box-shadow: 0 12px 35px rgba(0,0,0,.3);
-        }
-
-        .floatingCard > svg {
-          color: #bc91ff;
-        }
-
-        .floatingCard div {
-          display: flex;
-          flex-direction: column;
-          gap: 4px;
-        }
-
-        .floatingCard strong {
-          font-size: 11px;
-        }
-
-        .floatingCard span {
-          color: #91889f;
-          font-size: 10px;
-        }
-
-        .floatingTop {
-          top: 35px;
-          right: -5px;
-        }
-
-        .floatingBottom {
-          bottom: 35px;
-          left: -10px;
-        }
-
-        .section {
-          max-width: 1300px;
-          padding: 55px 30px;
-          margin: auto;
-        }
-
-        .sectionHeading {
-          display: flex;
-          justify-content: space-between;
-          align-items: end;
-          gap: 20px;
-          margin-bottom: 27px;
-        }
-
-        .sectionEyebrow {
-          display: block;
-          color: #a77aff;
-          font-size: 10px;
-          font-weight: 900;
-          letter-spacing: 2px;
-          margin-bottom: 10px;
-        }
-
-        .sectionHeading h2 {
-          margin: 0;
-          font-size: 28px;
-          font-weight: 900;
-          letter-spacing: -.7px;
-        }
-
-        .sectionHeading p {
-          margin: 9px 0 0;
-          color: #898397;
-          font-size: 13px;
-        }
-
-        .categoryGrid {
-          display: grid;
-          grid-template-columns: repeat(4, 1fr);
-          gap: 15px;
-        }
-
-        .categoryCard {
-          min-height: 140px;
-          display: flex;
-          align-items: center;
-          gap: 15px;
-          padding: 20px;
-          border: 1px solid #30283d;
-          border-radius: 15px;
-          color: white;
-          text-align: left;
-          cursor: pointer;
-          position: relative;
-          background: linear-gradient(135deg, #1d1829, #11111b);
-          transition: border .2s, transform .2s;
-        }
-
-        .categoryCard:hover {
-          border-color: #8c52dc;
-          transform: translateY(-4px);
-        }
-
-        .categoryIcon {
-          width: 49px;
-          height: 49px;
-          display: grid;
-          place-items: center;
-          border-radius: 13px;
-          background: #35224d;
-          color: #c49cff;
-          flex-shrink: 0;
-        }
-
-        .category1 .categoryIcon {
-          background: #29213b;
-          color: #a98aff;
-        }
-
-        .category2 .categoryIcon {
-          background: #1d2d3e;
-          color: #80b8ff;
-        }
-
-        .category3 .categoryIcon {
-          background: #342535;
-          color: #e2a4ff;
-        }
-
-        .categoryCard h3 {
-          font-size: 13px;
-          margin: 0 0 10px;
-          font-weight: 800;
-        }
-
-        .categoryCard span {
-          display: flex;
-          align-items: center;
-          gap: 5px;
-          color: #9b91aa;
-          font-size: 10px;
-        }
-
-        .categoryArrow {
-          margin-left: auto;
-          color: #70677e;
-        }
-
-        .gamesGrid {
-          display: grid;
-          grid-template-columns: repeat(4, 1fr);
-          gap: 17px;
-        }
-
-        .gameCard {
-          overflow: hidden;
-          background: #14131e;
-          border: 1px solid #2b2737;
-          border-radius: 14px;
-          padding: 0;
-          text-align: left;
-          cursor: pointer;
-          transition: transform .2s, border .2s;
-        }
-
-        .gameCard:hover {
-          transform: translateY(-4px);
-          border-color: #8c52dc;
-        }
-
-        .gameImage {
-          height: 130px;
-          display: grid;
-          place-items: center;
-        }
-
-        .gameImage span {
-          font-size: 46px;
-          filter: drop-shadow(0 5px 15px rgba(0,0,0,.3));
-        }
-
-        .gameInfo {
-          padding: 15px;
-          display: flex;
-          flex-direction: column;
-          gap: 8px;
-        }
-
-        .gameInfo strong {
-          font-size: 13px;
-        }
-
-        .gameInfo span {
-          display: flex;
-          align-items: center;
-          gap: 5px;
-          color: #a887df;
-          font-size: 10px;
-        }
-
-        .productHeading {
-          align-items: end;
-        }
-
-        .allProductsButton {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          background: transparent;
-          border: 1px solid #4a3564;
-          color: #c5a1ff;
-          padding: 12px 16px;
-          border-radius: 9px;
-          font-size: 11px;
-          font-weight: 800;
-          cursor: pointer;
-        }
-
-        .productsGrid {
-          display: grid;
-          grid-template-columns: repeat(4, minmax(0, 1fr));
-          gap: 18px;
-        }
-
-        .productCard {
-          min-width: 0;
-          overflow: hidden;
-          text-decoration: none;
-          color: white;
-          background: #151420;
-          border: 1px solid #2b2738;
-          border-radius: 14px;
-          transition: border .2s, transform .2s;
-        }
-
-        .productCard:hover {
-          border-color: #8e55e5;
-          transform: translateY(-4px);
-        }
-
-        .productImage {
-          height: 185px;
-          position: relative;
-          background: #211c30;
-          overflow: hidden;
-        }
-
-        .productImage img {
-          width: 100%;
-          height: 100%;
-          object-fit: cover;
-          transition: transform .3s;
-        }
-
-        .productCard:hover .productImage img {
-          transform: scale(1.05);
-        }
-
-        .noImage {
-          width: 100%;
-          height: 100%;
-          display: grid;
-          place-items: center;
-          color: #9870d3;
-        }
-
-        .productBadge {
-          position: absolute;
-          top: 12px;
-          left: 12px;
-          padding: 6px 9px;
-          border-radius: 6px;
-          background: rgba(104,52,170,.9);
-          color: white;
-          font-size: 9px;
-          font-weight: 900;
-          letter-spacing: .5px;
-        }
-
-        .productInfo {
-          padding: 15px;
-        }
-
-        .productGame {
-          color: #b18bfa;
-          font-size: 10px;
-          font-weight: 700;
-        }
-
-        .productInfo h3 {
-          font-size: 13px;
-          line-height: 1.5;
-          margin: 9px 0 18px;
-          min-height: 39px;
-          display: -webkit-box;
-          -webkit-line-clamp: 2;
-          -webkit-box-orient: vertical;
-          overflow: hidden;
-        }
-
-        .productFooter {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          gap: 7px;
-          border-top: 1px solid #302b3b;
-          padding-top: 13px;
-        }
-
-        .productFooter strong {
-          color: #c7a0ff;
-          font-size: 15px;
-          font-weight: 900;
-        }
-
-        .productFooter span {
-          display: flex;
-          align-items: center;
-          gap: 4px;
-          color: #91889e;
-          font-size: 10px;
-        }
-
-        .loadingBox,
-        .emptyBox {
-          text-align: center;
-          background: #14131f;
-          border: 1px solid #302a3d;
-          border-radius: 17px;
-          padding: 60px 20px;
-          color: #a89dbb;
-        }
-
-        .emptyBox > svg {
-          color: #a678ed;
-          margin: auto auto 15px;
-        }
-
-        .emptyBox h3 {
-          color: white;
-          font-size: 18px;
-        }
-
-        .emptyBox p {
-          color: #92899f;
-          font-size: 12px;
-        }
-
-        .emptyBox a {
-          display: inline-flex;
-          align-items: center;
-          gap: 8px;
-          margin-top: 18px;
-          padding: 12px 18px;
-          background: #853cff;
-          border-radius: 9px;
-          color: white;
-          font-size: 12px;
-          font-weight: 800;
-          text-decoration: none;
-        }
-
-        .sellBanner {
-          max-width: 1240px;
-          margin: 40px auto 75px;
-          padding: 35px 40px;
-          border: 1px solid #523675;
-          border-radius: 18px;
-          background: linear-gradient(110deg, #271a3d, #15111f);
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 20px;
-        }
-
-        .sellBanner h2 {
-          font-size: 27px;
-          margin: 0;
-        }
-
-        .sellBanner p {
-          color: #aaa0ba;
-          font-size: 13px;
-        }
-
-        .sellBanner > a {
-          display: flex;
-          align-items: center;
-          gap: 10px;
-          background: #853cff;
-          padding: 15px 19px;
-          color: white;
-          border-radius: 10px;
-          text-decoration: none;
-          font-size: 12px;
-          font-weight: 900;
-          white-space: nowrap;
-        }
-
-        .footer {
-          border-top: 1px solid #292535;
-          padding: 40px 30px 20px;
-          max-width: 1300px;
-          margin: auto;
-        }
-
-        .footerTop {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 25px;
-          padding-bottom: 30px;
-        }
-
-        .footerBrand img {
-          width: 130px;
-          height: 45px;
-          object-fit: contain;
-        }
-
-        .footerBrand p {
-          color: #8c8499;
-          font-size: 11px;
-        }
-
-        .footerLinks {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 20px;
-        }
-
-        .footerLinks a {
-          color: #aaa2b6;
-          font-size: 11px;
-          text-decoration: none;
-        }
-
-        .footerBottom {
-          border-top: 1px solid #292535;
-          padding-top: 20px;
-          color: #706b7c;
-          font-size: 10px;
-        }
-
-        @media (max-width: 1050px) {
-          .desktopNav {
-            gap: 14px;
-          }
-
-          .desktopNav a,
-          .desktopNav button {
-            font-size: 11px;
-          }
-
-          .hero {
-            padding-left: 35px;
-            padding-right: 35px;
-          }
-
-          .categoryGrid {
-            grid-template-columns: repeat(2, 1fr);
-          }
-        }
-
-        @media (max-width: 760px) {
-          .headerInner {
-            padding: 0 16px;
-          }
-
-          .desktopNav,
-          .headerActions {
-            display: none;
-          }
-
-          .mobileMenuButton {
-            display: grid;
-            place-items: center;
-            width: 42px;
-            height: 42px;
-            border-radius: 9px;
-            border: 1px solid #383044;
-            background: #1b1725;
-            color: white;
-          }
-
-          .mobileMenu {
-            display: flex;
-            flex-direction: column;
-            padding: 15px 20px 20px;
-            gap: 16px;
-            border-top: 1px solid #30283c;
-          }
-
-          .mobileMenu a,
-          .mobileMenu button {
-            color: #d5cce5;
-            background: transparent;
-            border: none;
-            text-align: left;
-            text-decoration: none;
-            font-size: 13px;
-            cursor: pointer;
-          }
-
-          .hero {
-            grid-template-columns: 1fr;
-            padding: 65px 22px 35px;
-          }
-
-          .heroArtwork {
-            min-height: 350px;
-          }
-
-          .hero h1 {
-            font-size: clamp(38px, 10vw, 56px);
-          }
-
-          .section {
-            padding: 38px 18px;
-          }
-
-          .gamesGrid,
-          .productsGrid {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-          }
-
-          .sellBanner {
-            margin: 25px 18px 50px;
-            padding: 25px;
-            flex-direction: column;
-            align-items: flex-start;
-          }
-
-          .footerTop {
-            flex-direction: column;
-            align-items: flex-start;
-          }
-        }
-
-        @media (max-width: 450px) {
-          .heroSearch {
-            height: 57px;
-          }
-
-          .heroSearch button {
-            padding: 0 12px;
-            font-size: 11px;
-          }
-
-          .heroStats {
-            gap: 23px;
-          }
-
-          .heroStats strong {
-            font-size: 16px;
-          }
-
-          .categoryGrid {
-            grid-template-columns: 1fr 1fr;
-            gap: 9px;
-          }
-
-          .categoryCard {
-            min-height: 125px;
-            padding: 12px;
-            gap: 9px;
-          }
-
-          .categoryIcon {
-            width: 36px;
-            height: 36px;
-          }
-
-          .categoryIcon svg {
-            width: 20px;
-          }
-
-          .categoryCard h3 {
-            font-size: 11px;
-          }
-
-          .categoryArrow {
-            display: none;
-          }
-
-          .productImage {
-            height: 130px;
-          }
-
-          .productInfo {
-            padding: 11px;
-          }
-
-          .productInfo h3 {
-            font-size: 11px;
-          }
-
-          .productFooter strong {
-            font-size: 12px;
-          }
-
-          .productFooter span {
-            font-size: 9px;
-          }
-
-          .sectionHeading h2 {
-            font-size: 23px;
-          }
-
-          .allProductsButton {
-            padding: 10px;
-            font-size: 10px;
-          }
-
-          .floatingTop {
-            right: -5px;
-          }
-
-          .floatingBottom {
-            left: -5px;
-          }
-
-          .gameArtworkCard {
-            width: 260px;
-          }
+        .headerBtn {
+          display:flex;
+          align-items:center;
+          gap:8px;
+          background:#1b1824;
+          border:1px solid rgba(255,255,255,.1);
+          border-radius:10px;
+          padding:12px 14px;
+          font-size:12px;
+          font-weight:700;
+          white-space:nowrap;
+        }
+        .filterInput {
+          width:100%;
+          background:#201c2a;
+          color:white;
+          border:1px solid rgba(255,255,255,.12);
+          border-radius:9px;
+          padding:13px;
+          outline:none;
+          font-size:13px;
+        }
+        .filterInput:focus {
+          border-color:#853cff;
+        }
+        @media(max-width:640px) {
+          .headerBtn { padding:10px; }
         }
       `}</style>
     </main>
