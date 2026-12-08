@@ -6,8 +6,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Search, ShoppingCart, UserRound, Gamepad2,
-  Coins, Gem, ShieldCheck, ChevronRight,
-  SlidersHorizontal, ArrowRight, X
+  Coins, Gem, ArrowRight, SlidersHorizontal, X
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 
@@ -20,22 +19,55 @@ type Product = {
   image?: string;
   image_url?: string;
   image_urls?: string[];
-  seller?: string;
-  description?: string;
-  status?: string;
 };
 
-const categories = [
-  { name: 'Oyun Parası', desc: 'UC, VP ve oyun içi para', icon: Coins, value: 'Oyun Parası' },
-  { name: 'Oyun Hesapları', desc: 'Hazır oyun hesapları', icon: Gamepad2, value: 'Oyun Hesapları' },
-  { name: 'Skin ve Item', desc: 'Özel kostümler ve itemler', icon: Gem, value: 'Skin ve Item' },
+const games = [
+  {
+    name: 'Valorant',
+    desc: 'VP ve oyun hesapları',
+    image: 'https://images.unsplash.com/photo-1542751371-adc38448a05e?w=1000&q=90'
+  },
+  {
+    name: 'PUBG',
+    desc: 'UC ve oyun hesapları',
+    image: 'https://cdn.akamai.steamstatic.com/steam/apps/578080/header.jpg'
+  },
+  {
+    name: 'Counter-Strike 2',
+    desc: 'Skin ve itemler',
+    image: 'https://cdn.akamai.steamstatic.com/steam/apps/730/header.jpg'
+  },
+  {
+    name: 'GTA V',
+    desc: 'Hesaplar ve ürünler',
+    image: 'https://cdn.akamai.steamstatic.com/steam/apps/271590/header.jpg'
+  },
+  {
+    name: 'Minecraft',
+    desc: 'Hesaplar ve ürünler',
+    image: 'https://images.unsplash.com/photo-1607513746994-51f730a44832?w=1000&q=90'
+  },
+  {
+    name: 'Apex Legends',
+    desc: 'Hesaplar ve içerikler',
+    image: 'https://cdn.akamai.steamstatic.com/steam/apps/1172470/header.jpg'
+  },
+  {
+    name: 'Elden Ring',
+    desc: 'Oyun ürünleri',
+    image: 'https://cdn.akamai.steamstatic.com/steam/apps/1245620/header.jpg'
+  },
+  {
+    name: 'Cyberpunk 2077',
+    desc: 'Hesaplar ve ürünler',
+    image: 'https://cdn.akamai.steamstatic.com/steam/apps/1091500/header.jpg'
+  },
 ];
 
-const games = [
-  { name: 'Valorant', desc: 'Hesaplar ve VP', image: 'https://images.unsplash.com/photo-1542751371-adc38448a05e?w=800&q=85' },
-  { name: 'PUBG Mobile', desc: 'UC ve hesaplar', image: 'https://images.unsplash.com/photo-1542751371-adc38448a05e?w=800&q=85' },
-  { name: 'CS2', desc: 'Skin ve itemler', image: 'https://images.unsplash.com/photo-1593305841991-05c297ba4575?w=800&q=85' },
-  { name: 'Minecraft', desc: 'Hesaplar ve ürünler', image: 'https://images.unsplash.com/photo-1607513746994-51f730a44832?w=800&q=85' },
+const categories = [
+  { name: 'Oyun Parası', desc: 'UC, VP ve oyun içi para', icon: Coins },
+  { name: 'Oyun Hesapları', desc: 'Hazır oyun hesapları', icon: Gamepad2 },
+  { name: 'Skin ve Item', desc: 'Özel kostümler ve itemler', icon: Gem },
 ];
 
 export default function HomePage() {
@@ -82,6 +114,10 @@ export default function HomePage() {
   }, []);
 
   function search() {
+    if (!query.trim()) {
+      router.push('/search');
+      return;
+    }
     router.push(`/search?q=${encodeURIComponent(query.trim())}`);
   }
 
@@ -113,12 +149,6 @@ export default function HomePage() {
     .filter(p => !category || p.category === category)
     .filter(p => !minPrice || p.price >= Number(minPrice))
     .filter(p => !maxPrice || p.price <= Number(maxPrice))
-    .filter(p => {
-      const q = query.toLocaleLowerCase('tr-TR');
-      return !q ||
-        p.title?.toLocaleLowerCase('tr-TR').includes(q) ||
-        p.game?.toLocaleLowerCase('tr-TR').includes(q);
-    })
     .sort((a, b) => {
       if (sort === 'cheap') return a.price - b.price;
       if (sort === 'expensive') return b.price - a.price;
@@ -175,7 +205,8 @@ export default function HomePage() {
             </Link>
 
             <Link href={user ? '/profile' : '/login'} className="headerBtn">
-              <UserRound size={16} /> {user ? 'Hesabım' : 'Giriş Yap'}
+              <UserRound size={16} />
+              {user ? 'Hesabım' : 'Giriş Yap'}
             </Link>
 
             {!user && (
@@ -200,7 +231,7 @@ export default function HomePage() {
         {mobileMenu && (
           <div className="md:hidden p-5 border-t border-white/10 flex flex-col gap-4">
             <Link href="/cart">Sepetim</Link>
-            <Link href={user ? '/profile' : '/login'}>{user ? 'Hesabım' : 'Giriş Yap'}</Link>
+            <Link href={user ? '/profile' : '/login'}>Hesabım</Link>
             <Link href="/register">Kayıt Ol</Link>
             <Link href="/sell">İlan Ver</Link>
           </div>
@@ -221,20 +252,20 @@ export default function HomePage() {
 
       {/* HERO */}
       <section className="max-w-[1400px] mx-auto px-5 pt-8">
-        <div className="relative overflow-hidden rounded-[24px] border border-purple-500/20 bg-gradient-to-r from-[#28143e] via-[#191327] to-[#101019] min-h-[390px] grid md:grid-cols-2 items-center">
+        <div className="overflow-hidden rounded-[24px] border border-purple-500/20 bg-gradient-to-r from-[#28143e] via-[#191327] to-[#101019] min-h-[390px] grid md:grid-cols-2 items-center">
 
-          <div className="p-8 md:p-14 relative z-10">
+          <div className="p-8 md:p-14">
             <span className="inline-block bg-purple-500/15 text-purple-300 rounded-full px-4 py-2 text-xs font-bold mb-6">
               ● GAMEFROM PAZARYERİ
             </span>
 
-            <h1 className="text-4xl md:text-6xl font-black leading-tight tracking-tight">
+            <h1 className="text-4xl md:text-6xl font-black leading-tight">
               Oyun dünyasının
               <br />
               <span className="text-purple-400">yeni pazarı.</span>
             </h1>
 
-            <p className="text-gray-300 mt-5 max-w-lg leading-7 text-sm md:text-base">
+            <p className="text-gray-300 mt-5 max-w-lg leading-7">
               Oyun hesapları, oyun paraları, özel skinler ve dijital ürünler.
               Aradığın her şey tek bir pazaryerinde.
             </p>
@@ -269,10 +300,26 @@ export default function HomePage() {
       </section>
 
       {/* POPÜLER OYUNLAR */}
-      <section className="max-w-[1400px] mx-auto px-5 pt-12">
-        <div className="mb-6">
-          <span className="text-purple-400 text-[10px] font-black tracking-[3px]">OYUNUNU KEŞFET</span>
-          <h2 className="text-3xl font-black mt-2">Popüler oyunlar</h2>
+      <section className="max-w-[1400px] mx-auto px-5 pt-14">
+        <div className="flex items-end justify-between mb-6">
+          <div>
+            <span className="text-purple-400 text-[10px] font-black tracking-[3px]">
+              OYUNUNU KEŞFET
+            </span>
+            <h2 className="text-3xl font-black mt-2">
+              Popüler oyunlar
+            </h2>
+            <p className="text-gray-500 text-sm mt-2">
+              Favori oyununu seç, ilgili ilanları görüntüle.
+            </p>
+          </div>
+
+          <Link
+            href="/search"
+            className="hidden sm:flex items-center gap-2 border border-purple-500/40 rounded-xl px-5 py-3 text-purple-300 hover:bg-purple-600 hover:text-white transition text-sm font-bold"
+          >
+            Tüm oyunları gör <ArrowRight size={16} />
+          </Link>
         </div>
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -280,36 +327,54 @@ export default function HomePage() {
             <button
               key={game.name}
               onClick={() => openGame(game.name)}
-              className="relative overflow-hidden rounded-2xl h-[180px] md:h-[205px] text-left group border border-white/10"
+              className="relative overflow-hidden rounded-2xl h-[180px] md:h-[220px] text-left group border border-white/10"
             >
               <img
                 src={game.image}
                 alt={game.name}
-                className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                className="absolute inset-0 w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-transparent" />
-              <div className="absolute bottom-0 p-4">
-                <h3 className="font-black text-lg">{game.name}</h3>
-                <p className="text-xs text-gray-300 mt-1">{game.desc}</p>
+
+              <div className="absolute inset-0 bg-gradient-to-t from-black via-black/20 to-transparent" />
+
+              <div className="absolute bottom-0 left-0 right-0 p-4">
+                <h3 className="font-black text-lg text-white">
+                  {game.name}
+                </h3>
+                <p className="text-xs text-gray-300 mt-1">
+                  {game.desc}
+                </p>
+                <span className="text-purple-300 text-xs mt-3 inline-flex items-center gap-2">
+                  İlanları gör <ArrowRight size={13} />
+                </span>
               </div>
-              <span className="absolute right-4 top-4 bg-black/40 rounded-full p-2">↗</span>
             </button>
           ))}
         </div>
+
+        <Link
+          href="/search"
+          className="sm:hidden flex justify-center items-center gap-2 mt-5 bg-[#171321] border border-white/10 rounded-xl p-4 text-purple-300 font-bold"
+        >
+          Tüm oyunları gör <ArrowRight size={16} />
+        </Link>
       </section>
 
       {/* KATEGORİLER */}
-      <section className="max-w-[1400px] mx-auto px-5 pt-12">
-        <span className="text-purple-400 text-[10px] font-black tracking-[3px]">ALIŞVERİŞ</span>
+      <section className="max-w-[1400px] mx-auto px-5 pt-14">
+        <span className="text-purple-400 text-[10px] font-black tracking-[3px]">
+          ALIŞVERİŞ
+        </span>
         <h2 className="text-3xl font-black mt-2 mb-6">Kategoriler</h2>
 
         <div className="grid md:grid-cols-3 gap-4">
           {categories.map(item => {
             const Icon = item.icon;
+
             return (
               <button
                 key={item.name}
-                onClick={() => openCategory(item.value)}
+                onClick={() => openCategory(item.name)}
                 className="flex items-center gap-5 text-left p-6 rounded-2xl bg-[#15121e] border border-white/10 hover:border-purple-500 transition"
               >
                 <Icon size={30} className="text-purple-300" />
@@ -326,13 +391,16 @@ export default function HomePage() {
 
       {/* İLANLAR */}
       <section id="ilanlar" className="max-w-[1400px] mx-auto px-5 pt-14 pb-12">
-        <span className="text-purple-400 text-[10px] font-black tracking-[3px]">GAMEFROM VİTRİNİ</span>
+        <span className="text-purple-400 text-[10px] font-black tracking-[3px]">
+          GAMEFROM VİTRİNİ
+        </span>
         <h2 className="text-3xl font-black mt-2">Oyun ilanları</h2>
-        <p className="text-gray-500 text-sm mt-2 mb-7">Aradığın ürünü bul, ilanları karşılaştır.</p>
+        <p className="text-gray-500 text-sm mt-2 mb-7">
+          Aradığın ürünü bul, ilanları karşılaştır.
+        </p>
 
         <div className="grid lg:grid-cols-[255px_1fr] gap-6">
 
-          {/* SOL FİLTRE */}
           <aside className="bg-[#15121e] border border-white/10 rounded-2xl p-5 h-fit">
             <div className="flex justify-between items-center mb-6">
               <h3 className="font-black">Filtreler</h3>
@@ -352,7 +420,7 @@ export default function HomePage() {
             <h4 className="font-bold text-sm mb-4">Kategoriler</h4>
 
             <div className="space-y-4 mb-7">
-              {['Tümü', ...categories.map(c => c.value)].map(item => (
+              {['Tümü', ...categories.map(c => c.name)].map(item => (
                 <label key={item} className="flex gap-3 items-center text-sm text-gray-300 cursor-pointer">
                   <input
                     type="radio"
@@ -399,7 +467,6 @@ export default function HomePage() {
             </div>
           </aside>
 
-          {/* ÜRÜN ALANI */}
           <div>
             <div className="flex justify-between items-center mb-5">
               <span className="text-sm text-gray-400">
@@ -410,6 +477,7 @@ export default function HomePage() {
                   setCategory('');
                   setMinPrice('');
                   setMaxPrice('');
+                  setSort('new');
                 }}
                 className="text-purple-400 text-xs"
               >
@@ -425,12 +493,15 @@ export default function HomePage() {
               <div className="rounded-2xl bg-[#15121e] border border-white/10 p-16 text-center">
                 <Gamepad2 size={42} className="mx-auto text-purple-400 mb-5" />
                 <h3 className="font-bold text-xl">İlan bulunamadı</h3>
-                <p className="text-gray-500 text-sm mt-3">Filtrelerini değiştirebilir veya yeni bir arama yapabilirsin.</p>
+                <p className="text-gray-500 text-sm mt-3">
+                  Filtrelerini değiştirebilir veya yeni bir arama yapabilirsin.
+                </p>
                 <button
                   onClick={() => {
                     setCategory('');
                     setMinPrice('');
                     setMaxPrice('');
+                    setSort('new');
                   }}
                   className="mt-6 bg-purple-600 rounded-xl px-6 py-3 font-bold"
                 >
@@ -460,10 +531,16 @@ export default function HomePage() {
                     </div>
 
                     <div className="p-4">
-                      <span className="text-purple-400 text-xs">{p.game || p.category}</span>
-                      <h3 className="font-bold mt-2 text-sm min-h-10">{p.title}</h3>
+                      <span className="text-purple-400 text-xs">
+                        {p.game || p.category}
+                      </span>
+                      <h3 className="font-bold mt-2 text-sm min-h-10">
+                        {p.title}
+                      </h3>
                       <div className="border-t border-white/10 mt-4 pt-4 flex justify-between items-center">
-                        <strong className="text-purple-300">{priceOf(p.price)}</strong>
+                        <strong className="text-purple-300">
+                          {priceOf(p.price)}
+                        </strong>
                         <span className="text-gray-400 text-xs">İncele →</span>
                       </div>
                     </div>
@@ -479,9 +556,15 @@ export default function HomePage() {
       <section className="max-w-[1400px] mx-auto px-5 pb-16">
         <div className="rounded-2xl bg-gradient-to-r from-[#28143e] to-[#15111e] border border-purple-500/20 p-8 md:p-10 flex flex-col md:flex-row justify-between items-center gap-6">
           <div>
-            <span className="text-purple-300 text-[10px] font-black tracking-[3px]">GAMEFROM'DA SATIŞ YAP</span>
-            <h2 className="text-3xl font-black mt-3">Oyun ürünlerini sen de sat!</h2>
-            <p className="text-gray-400 text-sm mt-3">İlanını oluştur ve oyun topluluğuna ulaş.</p>
+            <span className="text-purple-300 text-[10px] font-black tracking-[3px]">
+              GAMEFROM'DA SATIŞ YAP
+            </span>
+            <h2 className="text-3xl font-black mt-3">
+              Oyun ürünlerini sen de sat!
+            </h2>
+            <p className="text-gray-400 text-sm mt-3">
+              İlanını oluştur ve oyun topluluğuna ulaş.
+            </p>
           </div>
           <Link href="/sell" className="bg-purple-600 hover:bg-purple-500 rounded-xl px-7 py-4 font-bold text-sm whitespace-nowrap">
             Ücretsiz ilan oluştur →
@@ -494,8 +577,14 @@ export default function HomePage() {
         <div className="max-w-[1400px] mx-auto px-5 py-10">
           <div className="flex flex-col md:flex-row justify-between gap-7">
             <div>
-              <img src="/gamefrom-logo.png" alt="GameFrom" className="w-[130px] h-[45px] object-contain" />
-              <p className="text-gray-500 text-xs mt-4">Türkiye'nin oyun pazaryeri.</p>
+              <img
+                src="/gamefrom-logo.png"
+                alt="GameFrom"
+                className="w-[130px] h-[45px] object-contain"
+              />
+              <p className="text-gray-500 text-xs mt-4">
+                Türkiye'nin oyun pazaryeri.
+              </p>
             </div>
             <div className="flex flex-wrap gap-6 text-xs text-gray-400">
               <Link href="/terms">Kullanım şartları</Link>
@@ -535,9 +624,6 @@ export default function HomePage() {
         }
         .filterInput:focus {
           border-color:#853cff;
-        }
-        @media(max-width:640px) {
-          .headerBtn { padding:10px; }
         }
       `}</style>
     </main>
