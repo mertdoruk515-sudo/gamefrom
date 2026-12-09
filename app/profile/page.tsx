@@ -11,6 +11,9 @@ export default function ProfilePage() {
  const [loading,setLoading]=useState(true);
  const [email,setEmail]=useState('');
  const [uid,setUid]=useState('');
+ const [avatar,setAvatar]=useState('');
+ const [avatarReady,setAvatarReady]=useState(false);
+ const [avatarBusy,setAvatarBusy]=useState(false);
  const [username,setUsername]=useState('Kullanıcı');
  const [created,setCreated]=useState('');
  const [verified,setVerified]=useState(false);
@@ -36,7 +39,7 @@ export default function ProfilePage() {
     setUid(u.id);setEmail(u.email||'');setVerified(!!u.email_confirmed_at);setCreated(u.created_at);
     setUsername(u.user_metadata?.username || u.email?.split('@')[0] || 'Kullanıcı');
     const [profile,role,factors,items,buy,sell,active]=await Promise.all([
-     supabase.from('profiles').select('username,created_at').eq('id',u.id).maybeSingle(),
+     supabase.from('profiles').select('username,created_at,avatar_url').eq('id',u.id).maybeSingle(),
      supabase.rpc('is_admin'),supabase.auth.mfa.listFactors(),
      supabase.from('products').select('id,title,status,price,stock,reserved_stock').eq('seller_id',u.id).order('created_at',{ascending:false}).limit(100),
      supabase.from('orders').select('id',{count:'exact',head:true}).eq('buyer_id',u.id).eq('status','completed').eq('is_test',true),
@@ -44,6 +47,8 @@ export default function ProfilePage() {
      supabase.from('products').select('id',{count:'exact',head:true}).eq('seller_id',u.id).eq('status','approved')
     ]);
     if(!alive)return;
+    setAvatarReady(!profile.error && !!profile.data);
+    if(profile.data?.avatar_url) setAvatar(profile.data.avatar_url);
     if(profile.data?.username)setUsername(profile.data.username);
     if(profile.data?.created_at)setCreated(profile.data.created_at);
     setAdmin(!role.error && role.data===true);
@@ -62,13 +67,48 @@ export default function ProfilePage() {
   setBusy(true);setNotice('');
   try{const {error}=await supabase.auth.updateUser({password});if(error){setNotice('Şifre değiştirilemedi: '+error.message);return;}setPassword('');setRepeat('');setNotice('Şifren güncellendi.');}catch{setNotice('İşlem başarısız. Tekrar dene.');}finally{setBusy(false);}
  }
+ function ownAvatarPath(url:string){
+  if(!supabase||!uid||!url)return null;
+  const prefix=supabase.storage.from('avatars').getPublicUrl(uid+'/').data.publicUrl;
+  if(!url.startsWith(prefix))return null;
+  const name=url.slice(prefix.length);
+  return /^[a-zA-Z0-9-]+\.(jpg|png|webp)$/.test(name)?uid+'/'+name:null;
+ }
+ async function saveAvatar(file:File|null){
+  if(!supabase||!uid||!avatarReady||avatarBusy)return;
+  const client=supabase;
+  const extensions:Record<string,string>={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'};
+  if(file&&(!extensions[file.type]||file.size>2097152||file.size===0)){setNotice('JPG, PNG veya WEBP seç. Fotoğraf en fazla 2 MB olabilir.');return;}
+  setAvatarBusy(true);setNotice('');
+  let uploaded:string|null=null;
+  try{
+   const {data:auth,error:authError}=await client.auth.getUser();
+   if(authError||auth.user?.id!==uid)throw new Error('Oturumunu yenile.');
+   const oldPath=ownAvatarPath(avatar);
+   let next:string|null=null;
+   if(file){
+    const path=uid+'/'+crypto.randomUUID()+'.'+extensions[file.type];
+    const {error}=await client.storage.from('avatars').upload(path,file,{contentType:file.type,upsert:false});
+    if(error)throw error;
+    uploaded=path;next=client.storage.from('avatars').getPublicUrl(path).data.publicUrl;
+   }
+   const {data,error}=await client.from('profiles').update({avatar_url:next}).eq('id',uid).select('id,avatar_url').single();
+   if(error||!data)throw error||new Error('Profil güncellenemedi.');
+   uploaded=null;setAvatar(next||'');
+   setNotice(file?'Profil fotoğrafın güncellendi.':'Profil fotoğrafın kaldırıldı.');
+   if(oldPath){const {error:cleanup}=await client.storage.from('avatars').remove([oldPath]);if(cleanup)setNotice('Profil güncellendi ancak eski dosya silinemedi.');}
+  }catch(error){
+   if(uploaded)await client.storage.from('avatars').remove([uploaded]);
+   setNotice('Fotoğraf işlemi başarısız. '+(error instanceof Error?error.message:'Tekrar dene.'));
+  }finally{setAvatarBusy(false);}
+ }
  const panel='rounded-2xl border border-white/10 bg-[#14131e] p-5 md:p-7';
  const links=[{label:'Alışverişlerim ve satışlarım',href:'/orders',icon:ShoppingBag},{label:'Bakiyem',href:'/balance',icon:Wallet},{label:'Mesajlarım',href:'/messages',icon:MessageCircle},{label:'Yeni ilan oluştur',href:'/sell',icon:Plus}];
  if(loading)return <main className="min-h-screen bg-[#09090f] text-white flex items-center justify-center gap-3"><RefreshCw className="animate-spin"/> Hesabın yükleniyor...</main>;
  return <main className="min-h-screen bg-[#09090f] text-white">
  <header className="border-b border-white/10 bg-[#11111b]"><div className="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between gap-3"><Link href="/"><img src="/gamefrom-logo.png" alt="GameFrom" className="w-[130px] h-[45px] object-contain"/></Link><div className="flex gap-2"><Link href="/" className="rounded-xl bg-white/5 px-3 py-3 text-sm">Ana sayfa</Link><Link href="/sell" className="rounded-xl bg-purple-600 px-3 py-3 text-sm font-bold">+ İlan ver</Link></div></div></header>
  <div className="max-w-7xl mx-auto px-4 py-8"><p className="text-purple-400 text-xs font-bold tracking-widest">GAMEFROM / HESABIM</p><h1 className="text-3xl font-black mt-2 mb-2">Hesap yönetimi</h1><p className="text-gray-400 mb-7">Alışverişlerini, ilanlarını ve hesap güvenliğini yönet.</p>
- <div className="grid lg:grid-cols-[270px_1fr] gap-6"><aside className={panel+' h-fit'}><div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-purple-500 to-purple-900 flex items-center justify-center text-3xl font-black">{username.charAt(0).toUpperCase()}</div><h2 className="font-bold text-xl mt-4 break-all">{username}</h2><p className="text-gray-400 text-xs break-all mt-1">{email}</p><p className="text-purple-300 text-xs mt-3">{admin?'Yönetici':'GameFrom üyesi'}</p><nav className="mt-6 space-y-1">
+ <div className="grid lg:grid-cols-[270px_1fr] gap-6"><aside className={panel+' h-fit'}><div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-purple-500 to-purple-900 flex items-center justify-center text-3xl font-black">{ownAvatarPath(avatar)?<img src={avatar} alt="Profil fotoğrafı" className="w-full h-full object-cover rounded-2xl"/>:username.charAt(0).toUpperCase()}</div><h2 className="font-bold text-xl mt-4 break-all">{username}</h2><p className="text-gray-400 text-xs break-all mt-1">{email}</p><p className="text-purple-300 text-xs mt-3">{admin?'Yönetici':'GameFrom üyesi'}</p><div className="mt-4 space-y-2"><label className="block text-sm text-purple-300 font-bold">{avatarBusy?'İşleniyor...':'Profil fotoğrafı yükle / değiştir'}<input type="file" accept="image/jpeg,image/png,image/webp" disabled={!avatarReady||avatarBusy} className="block w-full text-xs mt-2 text-gray-400 file:bg-purple-600 file:text-white file:border-0 file:rounded-lg file:p-2" onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void saveAvatar(file);}}/></label><p className="text-xs text-gray-400">JPG, PNG, WEBP · En fazla 2 MB. Fotoğraf herkese açıktır.</p>{avatar&&<button type="button" disabled={avatarBusy||!avatarReady} onClick={()=>void saveAvatar(null)} className="text-red-400 text-xs disabled:opacity-50">Fotoğrafı kaldır</button>}{!avatarReady&&<p className="text-xs text-yellow-400">Profil kaydı okunamadı. Sayfayı yenile.</p>}</div><nav className="mt-6 space-y-1">
  {([{id:'overview',label:'Genel bakış',icon:LayoutDashboard},{id:'account',label:'Hesap bilgilerim',icon:UserRound},{id:'security',label:'Güvenlik merkezi',icon:ShieldCheck},{id:'listings',label:'İlanlarım',icon:Package}]).map(x=><button key={x.id} onClick={()=>{setTab(x.id);setNotice('');}} className={'w-full flex items-center gap-3 text-left rounded-xl px-3 py-3 text-sm '+(tab===x.id?'bg-purple-600/20 text-purple-300':'text-gray-300 hover:bg-white/5')}><x.icon size={18}/>{x.label}</button>)}
  {links.map(x=><Link key={x.href} href={x.href} className="flex items-center gap-3 px-3 py-3 text-sm text-gray-300 hover:bg-white/5 rounded-xl"><x.icon size={18}/>{x.label}</Link>)}
  {admin&&<Link href="/admin" className="flex items-center gap-3 px-3 py-3 text-sm text-purple-300"><ShieldCheck size={18}/> Yönetici paneli</Link>}
