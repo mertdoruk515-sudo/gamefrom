@@ -1,758 +1,709 @@
+
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
+import type { ChangeEvent, FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { supabase } from '../../lib/supabase';
 import {
-  Search, ShoppingCart, UserRound, Gamepad2,
-  Coins, Gem, ArrowRight, SlidersHorizontal, X, MessageCircle, ChevronDown, LogOut, Headphones, Wallet, ShoppingBag, PlusCircle, ShieldCheck
+  Gamepad2, Coins, ShieldCheck, Gem, ImagePlus,
+  CheckCircle2, ArrowLeft
 } from 'lucide-react';
-import { supabase } from '../lib/supabase';
 
-type Product = {
-  id: string | number;
-  title: string;
-  description?: string;
-  created_at?: string;
-  game?: string;
-  category?: string;
-  price: number;
-  image?: string;
-  image_url?: string;
-  image_urls?: string[];
-};
-
-const games = [
-  {
-    name: 'Valorant',
-    desc: 'VP ve oyun hesapları',
-    image: 'https://images.unsplash.com/photo-1542751371-adc38448a05e?w=1000&q=90'
-  },
-  {
-    name: 'PUBG Mobile',
-    desc: 'UC ve oyun hesapları',
-    image: 'https://cdn.akamai.steamstatic.com/steam/apps/578080/header.jpg'
-  },
-  {
-    name: 'Counter-Strike 2',
-    desc: 'Skin ve itemler',
-    image: 'https://cdn.akamai.steamstatic.com/steam/apps/730/header.jpg'
-  },
-  {
-    name: 'GTA V',
-    desc: 'Hesaplar ve ürünler',
-    image: 'https://cdn.akamai.steamstatic.com/steam/apps/271590/header.jpg'
-  },
-  {
-    name: 'Minecraft',
-    desc: 'Hesaplar ve ürünler',
-    image: 'https://images.unsplash.com/photo-1607513746994-51f730a44832?w=1000&q=90'
-  },
-  {
-    name: 'Apex Legends',
-    desc: 'Hesaplar ve içerikler',
-    image: 'https://cdn.akamai.steamstatic.com/steam/apps/1172470/header.jpg'
-  },
-  {
-    name: 'Elden Ring',
-    desc: 'Oyun ürünleri',
-    image: 'https://cdn.akamai.steamstatic.com/steam/apps/1245620/header.jpg'
-  },
-  {
-    name: 'Cyberpunk 2077',
-    desc: 'Hesaplar ve ürünler',
-    image: 'https://cdn.akamai.steamstatic.com/steam/apps/1091500/header.jpg'
-  },
+const GAMES = [
+  'Valorant',
+  'PUBG Mobile',
+  'Counter-Strike 2',
+  'GTA V',
+  'Minecraft',
+  'Fortnite',
+  'Roblox',
+  'Free Fire',
+  'Apex Legends',
+  'League of Legends',
+  'Elden Ring',
+  'Cyberpunk 2077',
+  'Diğer',
 ];
 
-const categories = [
-  { name: 'Oyun Parası', desc: 'UC, VP ve oyun içi para', icon: Coins },
-  { name: 'Oyun Hesapları', desc: 'Hazır oyun hesapları', icon: Gamepad2 },
-  { name: 'Skin & Item', desc: 'Özel kostümler ve itemler', icon: Gem },
+const CATEGORIES = [
+  { name: 'Oyun Parası', icon: Coins, emoji: '🪙', desc: 'VP, UC, RP, Robux ve oyun paraları' },
+  { name: 'Oyun Hesapları', icon: ShieldCheck, emoji: '🎮', desc: 'Oyun hesaplarını satışa çıkar' },
+  { name: 'Skin & Item', icon: Gem, emoji: '💎', desc: 'Skin, kostüm ve özel itemler' },
 ];
 
-const weaponGroups = {
-  Tabancalar: ['Glock-18','USP-S','P2000','P250','Desert Eagle','Dual Berettas','Five-SeveN','Tec-9','CZ75-Auto','R8 Revolver'],
-  Tüfekler: ['AK-47','M4A4','M4A1-S','FAMAS','Galil AR','AUG','SG 553','AWP','SSG 08','SCAR-20','G3SG1'],
-  SMG: ['MAC-10','MP9','MP7','MP5-SD','UMP-45','P90','PP-Bizon'],
-  Ağır: ['Nova','XM1014','MAG-7','Sawed-Off','M249','Negev'],
-  Bıçaklar: ['Bayonet','Bowie Knife','Butterfly Knife','Classic Knife','Falchion Knife','Flip Knife','Gut Knife','Huntsman Knife','Karambit','Kukri Knife','M9 Bayonet','Navaja Knife','Nomad Knife','Paracord Knife','Shadow Daggers','Skeleton Knife','Stiletto Knife','Survival Knife','Talon Knife','Ursus Knife'],
-  Eldivenler: ['Sport Gloves','Driver Gloves','Hand Wraps','Moto Gloves','Specialist Gloves','Hydra Gloves','Bloodhound Gloves','Broken Fang Gloves'],
-  Diğer: ['Zeus x27','Sticker','Charm','Ajan','Kasa','Anahtar','Müzik Kiti','Graffiti','Pin','Name Tag']
+const DETAILS: Record<string, Record<string, string[]>> = {
+  Valorant: {
+    'Oyun Parası': ['Valorant VP'],
+    'Oyun Hesapları': ['Valorant hesap', 'Rank hesabı', 'Yüksek seviyeli hesap'],
+    'Skin & Item': ['Silah skinleri', 'Bıçak skinleri', 'Skin koleksiyonu'],
+  },
+  'PUBG Mobile': {
+    'Oyun Parası': ['PUBG UC'],
+    'Oyun Hesapları': ['PUBG hesap', 'Yüksek seviyeli hesap'],
+    'Skin & Item': ['Silah skinleri', 'Kıyafet ve kostümler', 'Araç skinleri'],
+  },
+  'Counter-Strike 2': {
+    'Oyun Parası': ['Oyun içi bakiye'],
+    'Oyun Hesapları': ['CS2 hesap'],
+    'Skin & Item': ['Bıçak skinleri', 'Silah skinleri', 'Eldivenler', 'Sticker ve itemler'],
+  },
+  'League of Legends': {
+    'Oyun Parası': ['RP'],
+    'Oyun Hesapları': ['LoL hesap', 'Rank hesabı'],
+    'Skin & Item': ['Şampiyon skinleri', 'Kostümler'],
+  },
+  Fortnite: {
+    'Oyun Parası': ['V-Papel'],
+    'Oyun Hesapları': ['Fortnite hesap'],
+    'Skin & Item': ['Karakter kostümleri', 'Kazmalar', 'Kaplamalar'],
+  },
+  Roblox: {
+    'Oyun Parası': ['Robux'],
+    'Oyun Hesapları': ['Roblox hesap'],
+    'Skin & Item': ['Avatar itemleri', 'Limited itemler'],
+  },
+  'Free Fire': {
+    'Oyun Parası': ['Elmas'],
+    'Oyun Hesapları': ['Free Fire hesap'],
+    'Skin & Item': ['Silah skinleri', 'Karakter ve kostümler'],
+  },
+  'GTA V': {
+    'Oyun Parası': ['GTA oyun parası'],
+    'Oyun Hesapları': ['GTA hesap'],
+    'Skin & Item': ['Araçlar', 'Özel itemler'],
+  },
+  Minecraft: {
+    'Oyun Parası': ['Sunucu bakiyesi'],
+    'Oyun Hesapları': ['Minecraft hesap'],
+    'Skin & Item': ['Skinler', 'Oyun içi itemler'],
+  },
+  'Apex Legends': {
+    'Oyun Parası': ['Apex Coins'],
+    'Oyun Hesapları': ['Apex hesap'],
+    'Skin & Item': ['Karakter skinleri', 'Silah skinleri'],
+  },
+  'Elden Ring': {
+    'Oyun Parası': ['Oyun içi eşya ve kaynak'],
+    'Oyun Hesapları': ['Elden Ring hesap'],
+    'Skin & Item': ['Silahlar', 'Zırhlar', 'Eşyalar'],
+  },
+  'Cyberpunk 2077': {
+    'Oyun Parası': ['Eurodollar'],
+    'Oyun Hesapları': ['Cyberpunk hesap'],
+    'Skin & Item': ['Silahlar', 'Ekipmanlar'],
+  },
+  'Diğer': {
+    'Oyun Parası': ['Oyun parası'],
+    'Oyun Hesapları': ['Oyun hesabı'],
+    'Skin & Item': ['Skin', 'Item', 'Kostüm'],
+  },
 };
-const normalize = (v?: string) => (v || '').toLocaleLowerCase('tr-TR').trim();
-const categoryKey = (v?: string) => ['skin & item','skin ve item'].includes(normalize(v)) ? 'skin item' : normalize(v);
-const gameKey = (v?: string) => { const k = normalize(v); return ['cs2','counter-strike 2','counter strike 2'].includes(k) ? 'cs2' : ['pubg','pubg mobile'].includes(k) ? 'pubg' : k; };
 
-export default function HomePage() {
+export default function SellPage() {
   const router = useRouter();
 
-  const [products, setProducts] = useState<Product[]>([]);
-  const [query, setQuery] = useState('');
-  const [selectedGame, setSelectedGame] = useState('');
-  const [weapon, setWeapon] = useState('');
-  const [skin, setSkin] = useState('');
-  const [wear, setWear] = useState('');
-  const [admin, setAdmin] = useState(false);
-  const [category, setCategory] = useState('');
-  const [minPrice, setMinPrice] = useState('');
-  const [maxPrice, setMaxPrice] = useState('');
-  const [sort, setSort] = useState('new');
-  const [loading, setLoading] = useState(true);
-  const [user, setUser] = useState(false);
-  const [userId, setUserId] = useState('');
-  const [unread, setUnread] = useState(0);
-  const [accountOpen, setAccountOpen] = useState(false);
-  const [logoutError, setLogoutError] = useState('');
-  const [loggingOut, setLoggingOut] = useState(false);
-  const [mobileMenu, setMobileMenu] = useState(false);
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [category, setCategory] = useState('Oyun Parası');
+  const [game, setGame] = useState('Valorant');
+  const [detailType, setDetailType] = useState('Valorant VP');
+  const [price, setPrice] = useState('');
+  const [stock, setStock] = useState('1');
+  const [images, setImages] = useState<File[]>([]);
+  const [previews, setPreviews] = useState<string[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState('');
+  const [messageType, setMessageType] = useState<'success' | 'error'>('success');
+
+  const numericPrice = Number(price);
+  const commission = numericPrice > 0 ? numericPrice * 0.05 : 0;
+  const sellerEarnings = numericPrice > 0 ? numericPrice * 0.95 : 0;
+
+  const money = (amount: number) =>
+    amount.toLocaleString('tr-TR', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+
+  const availableDetails = DETAILS[game]?.[category] || ['Diğer'];
 
   useEffect(() => {
-    async function load() {
-      if (!supabase) {
-        setLoading(false);
+    if (!supabase) {
+      router.replace('/login');
+      return;
+    }
+
+    supabase.auth.getUser().then(({ data, error }) => {
+      if (error || !data.user) router.replace('/login');
+    });
+  }, [router]);
+
+  useEffect(() => {
+    const urls = images.map(file => URL.createObjectURL(file));
+    setPreviews(urls);
+
+    return () => urls.forEach(url => URL.revokeObjectURL(url));
+  }, [images]);
+
+  useEffect(() => {
+    const options = DETAILS[game]?.[category] || ['Diğer'];
+    setDetailType(options[0]);
+  }, [game, category]);
+
+  function showMessage(text: string, type: 'success' | 'error' = 'error') {
+    setMessage(text);
+    setMessageType(type);
+  }
+
+  function handleImages(e: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files || []);
+
+    if (files.length + images.length > 5) {
+      showMessage('En fazla 5 fotoğraf seçebilirsin.');
+      e.target.value = '';
+      return;
+    }
+
+    const validTypes = ['image/jpeg', 'image/png', 'image/webp'];
+
+    if (files.some(file => !validTypes.includes(file.type))) {
+      showMessage('Sadece JPG, PNG veya WEBP fotoğrafları yükleyebilirsin.');
+      e.target.value = '';
+      return;
+    }
+
+    if (files.some(file => file.size > 5 * 1024 * 1024)) {
+      showMessage('Her fotoğraf en fazla 5 MB olabilir.');
+      e.target.value = '';
+      return;
+    }
+
+    setMessage('');
+    setImages(current => [...current, ...files]);
+    e.target.value = '';
+  }
+
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+
+    if (!supabase) {
+      showMessage('Supabase bağlantısı kurulamadı.');
+      return;
+    }
+
+    if (!title.trim() || !description.trim()) {
+      showMessage('Başlık ve açıklama alanlarını doldur.');
+      return;
+    }
+
+    if (!game || !category || !detailType) {
+      showMessage('Oyun ve ürün türü seçmelisin.');
+      return;
+    }
+
+    if (!Number.isFinite(numericPrice) || numericPrice <= 0) {
+      showMessage('Geçerli bir satış fiyatı gir.');
+      return;
+    }
+
+    if (!Number.isInteger(Number(stock)) || Number(stock) < 0) {
+      showMessage('Stok sıfır veya daha büyük tam sayı olmalı.');
+      return;
+    }
+
+    setLoading(true);
+    setMessage('');
+
+    try {
+      const {
+        data: { user },
+        error: authError,
+      } = await supabase.auth.getUser();
+
+      if (authError) throw authError;
+
+      if (!user) {
+        router.replace('/login');
         return;
       }
 
-      const [result] = await Promise.all([
-        supabase
-          .from('products')
-          .select('*')
-          .eq('status', 'approved')
-          .order('created_at', { ascending: false })
-          .limit(100)
-      ]);
+      const imageUrls: string[] = [];
 
-      if (!result.error) {
-        setProducts((result.data || []) as Product[]);
-      } else {
-        console.error(result.error);
+      for (const file of images) {
+        const safeName = file.name.replace(/[^a-zA-Z0-9.-]/g, '-');
+        const path = `${user.id}/${crypto.randomUUID()}-${safeName}`;
+
+        const { error: uploadError } = await supabase.storage
+          .from('product-images')
+          .upload(path, file, {
+            cacheControl: '3600',
+            upsert: false,
+          });
+
+        if (uploadError) throw uploadError;
+
+        const { data } = supabase.storage
+          .from('product-images')
+          .getPublicUrl(path);
+
+        imageUrls.push(data.publicUrl);
       }
 
-      
+      const finalDescription =
+        `Ürün türü: ${detailType}\n\n${description.trim()}`;
+
+      const { error: insertError } = await supabase
+        .from('products')
+        .insert({
+          seller_id: user.id,
+          title: title.trim(),
+          description: finalDescription,
+          category,
+          game,
+          price: numericPrice,
+          stock: Number(stock),
+          image_urls: imageUrls,
+          image_url: imageUrls[0] || null,
+        });
+
+      if (insertError) throw insertError;
+
+      showMessage('İlanın başarıyla gönderildi! Yönetici onayı bekliyor. Onaylandıktan sonra yayınlanacak.', 'success');
+
+      setTitle('');
+      setDescription('');
+      setCategory('Oyun Parası');
+      setGame('Valorant');
+      setDetailType('Valorant VP');
+      setPrice('');
+      setStock('1');
+      setImages([]);
+
+
+    } catch (error) {
+      console.error('İlan oluşturma hatası:', error);
+
+      showMessage(
+        'İlan oluşturulamadı: ' +
+        (error instanceof Error ? error.message : 'Bilinmeyen hata.')
+      );
+    } finally {
       setLoading(false);
     }
-
-    load();
-  }, []);
-
-  useEffect(() => {
-    const client = supabase;
-    if (!client) return;
-    const { data: { subscription } } = client.auth.onAuthStateChange((_event, session) => {
-      setUser(!!session?.user);
-      setUserId(session?.user.id || '');
-      if (!session) setAccountOpen(false);
-    });
-    return () => subscription.unsubscribe();
-  }, []);
-
-  useEffect(() => {
-    const client = supabase;
-    setUnread(0);
-    if (!client || !userId) return;
-    let active = true;
-    let version = 0;
-    async function refresh() {
-      if (!client || !active) return;
-      const request = ++version;
-      const { count, error } = await client.from('messages')
-        .select('id', { count: 'exact', head: true })
-        .neq('sender_id', userId).is('read_at', null);
-      if (!active || request !== version) return;
-      if (!error) setUnread(count || 0);
-      else console.error('Mesaj sayacı:', error);
-    }
-    const channel = client.channel(`home-unread-${userId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, () => { void refresh(); })
-      .subscribe(status => { if (status === 'SUBSCRIBED') void refresh(); });
-    void refresh();
-    const timer = window.setInterval(() => { if (!document.hidden) void refresh(); }, 10000);
-    const visible = () => { if (!document.hidden) void refresh(); };
-    document.addEventListener('visibilitychange', visible);
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', visible);
-      void client.removeChannel(channel);
-    };
-  }, [userId]);
-
-  useEffect(() => {
-    setAdmin(false);
-    if (!supabase || !userId) return;
-    let active = true;
-    supabase.rpc('is_admin').then(({data,error}) => { if (active) setAdmin(!error && data === true); });
-    return () => { active = false; };
-  }, [userId]);
-
-  function resetFilters() {
-    setCategory(''); setSelectedGame(''); setWeapon(''); setSkin(''); setWear(''); setMinPrice(''); setMaxPrice(''); setSort('new');
   }
-  function selectGame(value: string) { setSelectedGame(value); setWeapon(''); setSkin(''); setWear(''); }
-
-  async function logout() {
-    if (!supabase || loggingOut) return;
-    setLoggingOut(true);
-    setLogoutError('');
-    try {
-      const { error } = await supabase.auth.signOut();
-      if (error) throw error;
-      setAccountOpen(false);
-      setMobileMenu(false);
-      router.refresh();
-    } catch {
-      setLogoutError('Çıkış yapılamadı. Tekrar dene.');
-    } finally { setLoggingOut(false); }
-  }
-
-  const unreadBadge = unread > 0 ? (
-    <span className="bg-red-600 text-white rounded-full min-w-[20px] h-5 px-1.5 inline-flex items-center justify-center text-[10px] font-bold" aria-label={`${unread} okunmamış mesaj`}>{unread > 99 ? '99+' : unread}</span>
-  ) : null;
-
-  const accountItems = (
-    <>
-      {admin && <Link href="/admin" className="accountItem text-purple-300 font-bold"><ShieldCheck size={17}/> Yönetici Paneli</Link>}
-      <Link href="/profile" className="accountItem"><UserRound size={17}/> Profilim</Link>
-      <Link href="/messages" className="accountItem"><MessageCircle size={17}/> Mesajlarım {unreadBadge}</Link>
-      <Link href="/sell" className="accountItem"><PlusCircle size={17}/> İlan Oluştur</Link>
-      <span className="accountItem opacity-50" aria-disabled="true"><Wallet size={17}/> Bakiyem <small className="ml-auto">Yakında</small></span>
-      <span className="accountItem opacity-50" aria-disabled="true"><ShoppingBag size={17}/> Siparişlerim <small className="ml-auto">Yakında</small></span>
-      <span className="accountItem opacity-50" aria-disabled="true"><Headphones size={17}/> Müşteri Desteği <small className="ml-auto">Yakında</small></span>
-      <button type="button" onClick={logout} disabled={loggingOut} className="accountItem text-red-400 border-t border-white/10 mt-2"><LogOut size={17}/> {loggingOut ? 'Çıkış yapılıyor...' : 'Çıkış Yap'}</button>
-      {logoutError && <p role="alert" className="text-red-400 text-xs p-2">{logoutError}</p>}
-    </>
-  );
-
-  function search() {
-    if (!query.trim()) {
-      router.push('/search');
-      return;
-    }
-    router.push(`/search?q=${encodeURIComponent(query.trim())}`);
-  }
-
-  function openCategory(value: string) {
-    resetFilters(); setCategory(value);
-    document.getElementById('ilanlar')?.scrollIntoView({behavior:'smooth'});
-  }
-
-  function openGame(name: string) {
-    resetFilters(); selectGame(name);
-    document.getElementById('ilanlar')?.scrollIntoView({behavior:'smooth'});
-  }
-
-  function imageOf(p: Product) {
-    return p.image_urls?.[0] || p.image_url || p.image || '';
-  }
-
-  function priceOf(price: number) {
-    return Number(price).toLocaleString('tr-TR', {
-      style: 'currency',
-      currency: 'TRY',
-      maximumFractionDigits: 2
-    });
-  }
-
-  const filtered = products
-    .filter(p => !category || categoryKey(p.category) === categoryKey(category))
-    .filter(p => !selectedGame || gameKey(p.game) === gameKey(selectedGame))
-    .filter(p => gameKey(selectedGame) !== 'cs2' || [weapon, skin, wear].every(value => !value || normalize(`${p.title} ${p.description || ''}`).includes(normalize(value))))
-    .filter(p => !minPrice || p.price >= Number(minPrice))
-    .filter(p => !maxPrice || p.price <= Number(maxPrice))
-    .sort((a, b) => {
-      if (sort === 'cheap') return a.price - b.price;
-      if (sort === 'expensive') return b.price - a.price;
-      return 0;
-    });
 
   return (
-    <main className="gamefrom-home min-h-screen bg-[#09090f] text-white">
+    <main className="sellPage">
+      <div className="sellContainer">
 
-      {/* ÜST BİLGİ */}
-      <div className="bg-[#191326] border-b border-white/5">
-        <div className="max-w-[1400px] mx-auto px-5 py-2 flex justify-between text-xs text-gray-400">
-          <span>🎮 Türkiye'nin oyun pazaryeri</span>
-          <span>GameFrom dünyasına hoş geldin!</span>
-        </div>
-      </div>
-
-      {/* HEADER */}
-      <header className="sticky top-0 z-50 bg-[#100e17]/95 backdrop-blur border-b border-white/10">
-        <div className="max-w-[1400px] mx-auto px-5 min-h-[75px] flex items-center gap-6">
-
-          <Link href="/" className="shrink-0">
-            <img
-              src="/gamefrom-logo.png"
-              alt="GameFrom"
-              className="w-[145px] h-[48px] object-contain"
-            />
+        <header className="sellHeader">
+          <Link href="/" className="sellBrand">
+            <img src="/gamefrom-logo.png" alt="GameFrom" />
           </Link>
+          <Link href="/" className="backLink">
+            <ArrowLeft size={16} /> Ana sayfa
+          </Link>
+        </header>
 
-          <form
-            onSubmit={e => {
-              e.preventDefault();
-              search();
-            }}
-            className="flex-1 flex items-center bg-[#1c1925] border border-white/10 rounded-xl px-4 h-12"
-          >
-            <Search size={18} className="text-gray-500" />
-            <input
-              value={query}
-              onChange={e => setQuery(e.target.value)}
-              placeholder="Oyun, ürün veya ilan ara..."
-              className="w-full bg-transparent outline-none px-3 text-sm"
-            />
-            {query && (
-              <button type="button" onClick={() => setQuery('')}>
-                <X size={16} />
-              </button>
-            )}
-          </form>
+        <section className="intro">
+          <div className="eyebrow">GAMEFROM SATICI MERKEZİ</div>
+          <h1>Yeni ilanını <span>oluştur.</span></h1>
+          <p>Önce oyununu, sonra satacağın ürün türünü seç. İlanını incelemeye gönder; onaylandıktan sonra yayınlansın.</p>
+        </section>
 
-          <div className="hidden md:flex items-center gap-2">
-            <Link href="/cart" className="headerBtn">
-              <ShoppingCart size={16} /> Sepetim
-            </Link>
+        <div className="contentGrid">
+          <form className="sellCard" onSubmit={handleSubmit}>
 
-            <Link href="/messages" className="headerBtn">
-              <MessageCircle size={16} /> Mesajlarım {unreadBadge}
-            </Link>
+            {/* 01 OYUN SEÇİMİ */}
+            <div className="sectionTitle">
+              <div className="sectionNumber">01</div>
+              <div>
+                <h2>Hangi oyunda satış yapıyorsun?</h2>
+                <p>İlanının ait olduğu oyunu seç.</p>
+              </div>
+            </div>
 
-            {user ? (
-              <div className="relative" onMouseEnter={() => setAccountOpen(true)} onMouseLeave={() => setAccountOpen(false)} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setAccountOpen(false); }} onKeyDown={e => { if (e.key === 'Escape') setAccountOpen(false); }}>
-                <button type="button" className="headerBtn" aria-expanded={accountOpen} onClick={() => setAccountOpen(v => !v)}>
-                  <UserRound size={16}/> Hesabım <ChevronDown size={14}/>
+            <div className="gameGrid">
+              {GAMES.map(item => (
+                <button
+                  type="button"
+                  key={item}
+                  onClick={() => setGame(item)}
+                  className={`gameOption ${game === item ? 'selected' : ''}`}
+                >
+                  <Gamepad2 size={19} />
+                  <span>{item}</span>
+                  {game === item && <CheckCircle2 size={17} />}
                 </button>
-                {accountOpen && <div className="absolute right-0 top-full pt-2 w-[260px] z-[60]">
-                  <div className="bg-[#1b1824] border border-white/10 rounded-xl shadow-2xl p-2">
-                    <p className="px-3 py-3 text-purple-300 font-bold text-sm border-b border-white/10">Hesabım</p>
-                    {accountItems}
-                  </div>
-                </div>}
-              </div>
-            ) : <Link href="/login" className="headerBtn"><UserRound size={16}/> Giriş Yap</Link>}
-
-            {!user && (
-              <Link href="/register" className="headerBtn">
-                Kayıt Ol
-              </Link>
-            )}
-
-            <Link href="/sell" className="bg-purple-600 hover:bg-purple-500 px-5 py-3 rounded-xl text-sm font-bold whitespace-nowrap">
-              + İlan Ver
-            </Link>
-          </div>
-
-          <button
-            className="md:hidden p-2"
-            onClick={() => setMobileMenu(!mobileMenu)}
-          >
-            {mobileMenu ? <X /> : <SlidersHorizontal />}
-          </button>
-        </div>
-
-        {mobileMenu && (
-          <div className="md:hidden p-5 border-t border-white/10 flex flex-col gap-4">
-            <Link href="/cart">Sepetim</Link>
-            <Link href="/messages" className="flex items-center gap-2">
-              <MessageCircle size={17} /> Mesajlarım {unreadBadge}
-            </Link>
-            {user ? <details className="rounded-xl bg-[#1b1824] p-3"><summary className="cursor-pointer font-bold">Hesabım</summary><div className="mt-2">{accountItems}</div></details> : <><Link href="/login">Giriş Yap</Link><Link href="/register">Kayıt Ol</Link></>}
-            <Link href="/sell">İlan Ver</Link>
-          </div>
-        )}
-
-        <nav className="max-w-[1400px] mx-auto px-5 flex gap-8 h-12 items-center overflow-x-auto">
-          {['Tümü', 'Oyun Parası', 'Oyun Hesapları', 'Skin & Item'].map(item => (
-            <button
-              key={item}
-              onClick={() => openCategory(item === 'Tümü' ? '' : item)}
-              className="text-sm text-gray-400 hover:text-purple-300 whitespace-nowrap"
-            >
-              {item}
-            </button>
-          ))}
-        </nav>
-      </header>
-
-      {/* HERO */}
-      <section className="max-w-[1400px] mx-auto px-5 pt-8">
-        <div className="overflow-hidden rounded-[24px] border border-purple-500/20 bg-gradient-to-r from-[#28143e] via-[#191327] to-[#101019] min-h-[390px] grid md:grid-cols-2 items-center">
-
-          <div className="p-8 md:p-14">
-            <span className="inline-block bg-purple-500/15 text-purple-300 rounded-full px-4 py-2 text-xs font-bold mb-6">
-              ● GAMEFROM PAZARYERİ
-            </span>
-
-            <h1 className="text-4xl md:text-6xl font-black leading-tight">
-              Oyun dünyasının
-              <br />
-              <span className="text-purple-400">yeni pazarı.</span>
-            </h1>
-
-            <p className="text-gray-300 mt-5 max-w-lg leading-7">
-              Oyun hesapları, oyun paraları, özel skinler ve dijital ürünler.
-              Aradığın her şey tek bir pazaryerinde.
-            </p>
-
-            <div className="flex flex-wrap gap-3 mt-7">
-              <button
-                onClick={() => document.getElementById('ilanlar')?.scrollIntoView({ behavior: 'smooth' })}
-                className="bg-purple-600 hover:bg-purple-500 rounded-xl px-6 py-4 font-bold text-sm"
-              >
-                Ürünleri keşfet →
-              </button>
-
-              <Link href="/sell" className="border border-white/20 hover:bg-white/5 rounded-xl px-7 py-4 font-bold text-sm">
-                Satış yap
-              </Link>
-            </div>
-
-            <div className="flex gap-6 mt-7 text-xs text-gray-300">
-              <span>✓ Geniş ürün seçeneği</span>
-              <span>✓ Kolay alışveriş</span>
-            </div>
-          </div>
-
-          <div className="p-6 md:p-12">
-            <img
-              src="/gamefrom-login-hero.png"
-              alt="GameFrom oyun dünyası"
-              className="w-full h-[250px] md:h-[290px] object-cover rounded-2xl border border-white/10 shadow-2xl"
-            />
-          </div>
-        </div>
-      </section>
-
-      {/* POPÜLER OYUNLAR */}
-      <section className="max-w-[1400px] mx-auto px-5 pt-14">
-        <div className="flex items-end justify-between mb-6">
-          <div>
-            <span className="text-purple-400 text-[10px] font-black tracking-[3px]">
-              OYUNUNU KEŞFET
-            </span>
-            <h2 className="text-3xl font-black mt-2">
-              Popüler oyunlar
-            </h2>
-            <p className="text-gray-500 text-sm mt-2">
-              Favori oyununu seç, ilgili ilanları görüntüle.
-            </p>
-          </div>
-
-          <Link
-            href="/search"
-            className="hidden sm:flex items-center gap-2 border border-purple-500/40 rounded-xl px-5 py-3 text-purple-300 hover:bg-purple-600 hover:text-white transition text-sm font-bold"
-          >
-            Tüm oyunları gör <ArrowRight size={16} />
-          </Link>
-        </div>
-
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {games.map(game => (
-            <button
-              key={game.name}
-              onClick={() => openGame(game.name)}
-              className="relative overflow-hidden rounded-2xl h-[180px] md:h-[220px] text-left group border border-white/10"
-            >
-              <img
-                src={game.image}
-                alt={game.name}
-                className="absolute inset-0 w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
-              />
-
-              <div className="absolute inset-0 bg-gradient-to-t from-black via-black/20 to-transparent" />
-
-              <div className="absolute bottom-0 left-0 right-0 p-4">
-                <h3 className="font-black text-lg text-white">
-                  {game.name}
-                </h3>
-                <p className="text-xs text-gray-300 mt-1">
-                  {game.desc}
-                </p>
-                <span className="text-purple-300 text-xs mt-3 inline-flex items-center gap-2">
-                  İlanları gör <ArrowRight size={13} />
-                </span>
-              </div>
-            </button>
-          ))}
-        </div>
-
-        <Link
-          href="/search"
-          className="sm:hidden flex justify-center items-center gap-2 mt-5 bg-[#171321] border border-white/10 rounded-xl p-4 text-purple-300 font-bold"
-        >
-          Tüm oyunları gör <ArrowRight size={16} />
-        </Link>
-      </section>
-
-      {/* KATEGORİLER */}
-      <section className="max-w-[1400px] mx-auto px-5 pt-14">
-        <span className="text-purple-400 text-[10px] font-black tracking-[3px]">
-          ALIŞVERİŞ
-        </span>
-        <h2 className="text-3xl font-black mt-2 mb-6">Kategoriler</h2>
-
-        <div className="grid md:grid-cols-3 gap-4">
-          {categories.map(item => {
-            const Icon = item.icon;
-
-            return (
-              <button
-                key={item.name}
-                onClick={() => openCategory(item.name)}
-                className="flex items-center gap-5 text-left p-6 rounded-2xl bg-[#15121e] border border-white/10 hover:border-purple-500 transition"
-              >
-                <Icon size={30} className="text-purple-300" />
-                <div>
-                  <h3 className="font-bold">{item.name}</h3>
-                  <p className="text-xs text-gray-500 mt-2">{item.desc}</p>
-                </div>
-                <ArrowRight className="ml-auto text-purple-400" />
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* İLANLAR */}
-      <section id="ilanlar" className="max-w-[1400px] mx-auto px-5 pt-14 pb-12">
-        <span className="text-purple-400 text-[10px] font-black tracking-[3px]">
-          GAMEFROM VİTRİNİ
-        </span>
-        <h2 className="text-3xl font-black mt-2">Oyun ilanları</h2>
-        <p className="text-gray-500 text-sm mt-2 mb-7">
-          Aradığın ürünü bul, ilanları karşılaştır.
-        </p>
-
-        <div className="grid lg:grid-cols-[255px_1fr] gap-6">
-
-          <aside className="bg-[#15121e] border border-white/10 rounded-2xl p-5 h-fit">
-            <div className="flex justify-between items-center mb-6">
-              <h3 className="font-black">Filtreler</h3>
-              <button
-                onClick={resetFilters}
-                className="text-purple-400 text-xs"
-              >
-                Temizle
-              </button>
-            </div>
-
-            <h4 className="font-bold text-sm mb-3">Oyun</h4>
-            <select className="filterInput mb-5" value={selectedGame} onChange={e => selectGame(e.target.value)}>
-              <option value="">Tüm oyunlar</option>
-              {[...new Set([...games.map(g=>g.name),'Fortnite','Roblox','Free Fire','League of Legends','Diğer',...products.map(p=>p.game || '').filter(Boolean)])].map(g=><option key={g} value={g}>{g}</option>)}
-            </select>
-            {gameKey(selectedGame) === 'cs2' && <div className="space-y-3 mb-6 border-b border-white/10 pb-5">
-              <h4 className="font-bold text-purple-300">CS2 detaylı filtreler</h4>
-              <select aria-label="Silah veya eşya" className="filterInput" value={weapon} onChange={e=>{setWeapon(e.target.value);setSkin('');}}>
-                <option value="">Tüm silahlar ve eşyalar</option>
-                {Object.entries(weaponGroups).map(([group,items])=><optgroup key={group} label={group}>{items.map(item=><option key={item}>{item}</option>)}</optgroup>)}
-              </select>
-              <input className="filterInput" placeholder="Skin adı (Doppler, Fade...)" value={skin} onChange={e=>setSkin(e.target.value)} />
-              <select aria-label="Aşınma" className="filterInput" value={wear} onChange={e=>setWear(e.target.value)}><option value="">Tüm aşınma durumları</option>{['Factory New','Minimal Wear','Field-Tested','Well-Worn','Battle-Scarred'].map(w=><option key={w}>{w}</option>)}</select>
-              <p className="text-xs text-gray-400">İlan başlığı ve açıklamasındaki ürün bilgilerine göre arar.</p>
-            </div>}
-            <h4 className="font-bold text-sm mb-4">Kategoriler</h4>
-
-            <div className="space-y-4 mb-7">
-              {['Tümü', ...categories.map(c => c.name)].map(item => (
-                <label key={item} className="flex gap-3 items-center text-sm text-gray-300 cursor-pointer">
-                  <input
-                    type="radio"
-                    checked={category === (item === 'Tümü' ? '' : item)}
-                    onChange={() => setCategory(item === 'Tümü' ? '' : item)}
-                    className="accent-purple-500"
-                  />
-                  {item}
-                </label>
               ))}
             </div>
 
-            <div className="border-t border-white/10 pt-6">
-              <h4 className="font-bold text-sm mb-4">Fiyat aralığı</h4>
-              <div className="space-y-3">
-                <input
-                  type="number"
-                  value={minPrice}
-                  onChange={e => setMinPrice(e.target.value)}
-                  placeholder="Minimum ₺"
-                  className="filterInput"
-                />
-                <input
-                  type="number"
-                  value={maxPrice}
-                  onChange={e => setMaxPrice(e.target.value)}
-                  placeholder="Maksimum ₺"
-                  className="filterInput"
-                />
+            {/* 02 ÜRÜN TÜRÜ */}
+            <div className="divider" />
+
+            <div className="sectionTitle">
+              <div className="sectionNumber">02</div>
+              <div>
+                <h2>Ne satıyorsun?</h2>
+                <p>Ürününün kategorisini seç.</p>
               </div>
             </div>
 
-            <div className="border-t border-white/10 pt-6 mt-6">
-              <h4 className="font-bold text-sm mb-4">Sıralama</h4>
-              <select
-                value={sort}
-                onChange={e => setSort(e.target.value)}
-                className="filterInput"
-              >
-                <option value="new">En yeni</option>
-                <option value="cheap">En düşük fiyat</option>
-                <option value="expensive">En yüksek fiyat</option>
-              </select>
-            </div>
-          </aside>
+            <div className="categoryGrid">
+              {CATEGORIES.map(item => {
+                const Icon = item.icon;
 
-          <div>
-            <div className="flex justify-between items-center mb-5">
-              <span className="text-sm text-gray-400">
-                <strong className="text-white">{filtered.length}</strong> ilan bulundu
-              </span>
-              <button
-                onClick={resetFilters}
-                className="text-purple-400 text-xs"
-              >
-                Filtreleri sıfırla
-              </button>
-            </div>
-
-            {loading ? (
-              <div className="rounded-2xl bg-[#15121e] p-16 text-center text-gray-400">
-                İlanlar yükleniyor...
-              </div>
-            ) : filtered.length === 0 ? (
-              <div className="rounded-2xl bg-[#15121e] border border-white/10 p-16 text-center">
-                <Gamepad2 size={42} className="mx-auto text-purple-400 mb-5" />
-                <h3 className="font-bold text-xl">İlan bulunamadı</h3>
-                <p className="text-gray-500 text-sm mt-3">
-                  Filtrelerini değiştirebilir veya yeni bir arama yapabilirsin.
-                </p>
-                <button
-                  onClick={resetFilters}
-                  className="mt-6 bg-purple-600 rounded-xl px-6 py-3 font-bold"
-                >
-                  Filtreleri temizle
-                </button>
-              </div>
-            ) : (
-              <div className="grid grid-cols-2 xl:grid-cols-3 gap-5">
-                {filtered.map(p => (
-                  <Link
-                    key={p.id}
-                    href={`/product/${p.id}`}
-                    className="bg-[#15121e] border border-white/10 rounded-2xl overflow-hidden hover:border-purple-500 transition group"
+                return (
+                  <button
+                    type="button"
+                    key={item.name}
+                    onClick={() => setCategory(item.name)}
+                    className={`categoryOption ${category === item.name ? 'selected' : ''}`}
                   >
-                    <div className="h-[155px] md:h-[190px] bg-[#201b2b] overflow-hidden">
-                      {imageOf(p) ? (
-                        <img
-                          src={imageOf(p)}
-                          alt={p.title}
-                          className="w-full h-full object-cover group-hover:scale-105 transition"
-                        />
-                      ) : (
-                        <div className="h-full flex items-center justify-center">
-                          <Gamepad2 size={42} className="text-purple-400" />
-                        </div>
-                      )}
-                    </div>
+                    <Icon size={27} />
+                    <strong>{item.name}</strong>
+                    <small>{item.desc}</small>
+                    {category === item.name && <CheckCircle2 size={18} />}
+                  </button>
+                );
+              })}
+            </div>
 
-                    <div className="p-4">
-                      <span className="text-purple-400 text-xs">
-                        {p.game || p.category}
-                      </span>
-                      <h3 className="font-bold mt-2 text-sm min-h-10">
-                        {p.title}
-                      </h3>
-                      <div className="border-t border-white/10 mt-4 pt-4 flex justify-between items-center">
-                        <strong className="text-purple-300">
-                          {priceOf(p.price)}
-                        </strong>
-                        <span className="text-gray-400 text-xs">İncele →</span>
-                      </div>
-                    </div>
-                  </Link>
+            {/* 03 ÜRÜN DETAYI */}
+            <div className="field">
+              <label>ÜRÜNÜNÜN TÜRÜ / DETAYI</label>
+              <select
+                value={detailType}
+                onChange={e => setDetailType(e.target.value)}
+                required
+              >
+                {availableDetails.map(item => (
+                  <option key={item} value={item}>{item}</option>
+                ))}
+              </select>
+              <small>
+                {game} için {category} kategorisindeki ürün türünü seç.
+              </small>
+            </div>
+
+            <div className="divider" />
+
+            {/* 04 ÜRÜN BİLGİLERİ */}
+            <div className="sectionTitle">
+              <div className="sectionNumber">03</div>
+              <div>
+                <h2>Ürün bilgileri</h2>
+                <p>İlanının başlığını ve açıklamasını oluştur.</p>
+              </div>
+            </div>
+
+            <div className="selectedSummary">
+              <span>Seçtiğin oyun</span>
+              <strong>{game}</strong>
+              <span>Seçtiğin kategori</span>
+              <strong>{category}</strong>
+              <span>Ürün türü</span>
+              <strong>{detailType}</strong>
+            </div>
+
+            <div className="field">
+              <label>İLAN BAŞLIĞI</label>
+              <input
+                value={title}
+                onChange={e => setTitle(e.target.value)}
+                placeholder={`Örn: ${detailType} - Hızlı Teslimat`}
+                maxLength={100}
+                required
+              />
+              <small>Alıcıların dikkatini çekecek açık bir başlık kullan.</small>
+            </div>
+
+            <div className="field">
+              <label>ÜRÜN AÇIKLAMASI</label>
+              <textarea
+                value={description}
+                onChange={e => setDescription(e.target.value)}
+                placeholder="Ürünün özelliklerini, teslimat bilgilerini ve alıcının bilmesi gereken detayları yaz..."
+                rows={6}
+                maxLength={3000}
+                required
+              />
+              <small>{description.length}/3000 karakter</small>
+            </div>
+
+            <div className="divider" />
+
+            {/* 05 FİYAT VE STOK */}
+            <div className="sectionTitle">
+              <div className="sectionNumber">04</div>
+              <div>
+                <h2>Fiyat ve stok</h2>
+                <p>Satış fiyatını ve mevcut miktarı belirle.</p>
+              </div>
+            </div>
+
+            <div className="twoColumns">
+              <div className="field">
+                <label>SATIŞ FİYATI (₺)</label>
+                <input
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  value={price}
+                  onChange={e => setPrice(e.target.value)}
+                  placeholder="250"
+                  required
+                />
+              </div>
+
+              <div className="field">
+                <label>STOK ADEDİ</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={stock}
+                  onChange={e => setStock(e.target.value)}
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="commissionBox">
+              <div className="commissionRow">
+                <span>GameFrom komisyonu (%5)</span>
+                <strong>{money(commission)} TL</strong>
+              </div>
+              <div className="commissionRow sellerEarnings">
+                <span>Satıştan eline geçecek tutar</span>
+                <strong>{money(sellerEarnings)} TL</strong>
+              </div>
+              <p>Her satışta ürün fiyatının %5'i platform komisyonu olarak hesaplanır.</p>
+            </div>
+
+            <div className="divider" />
+
+            {/* 06 FOTOĞRAFLAR */}
+            <div className="sectionTitle">
+              <div className="sectionNumber">05</div>
+              <div>
+                <h2>Ürün görselleri</h2>
+                <p>İlanına en fazla 5 fotoğraf ekleyebilirsin.</p>
+              </div>
+            </div>
+
+            <label className="uploadArea">
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                multiple
+                onChange={handleImages}
+                hidden
+              />
+              <ImagePlus size={32} />
+              <strong>Fotoğraf seçmek için tıkla</strong>
+              <span>JPG, PNG veya WEBP · En fazla 5 fotoğraf · Her biri 5 MB</span>
+            </label>
+
+            {previews.length > 0 && (
+              <div className="previewGrid">
+                {previews.map((src, index) => (
+                  <div className="previewItem" key={src}>
+                    <img src={src} alt={`Ürün fotoğrafı ${index + 1}`} />
+                    <button
+                      type="button"
+                      className="removeImage"
+                      onClick={() =>
+                        setImages(current => current.filter((_, i) => i !== index))
+                      }
+                    >
+                      ×
+                    </button>
+                    {index === 0 && <span className="mainPhoto">Kapak</span>}
+                  </div>
                 ))}
               </div>
             )}
-          </div>
-        </div>
-      </section>
 
-      {/* SATIŞ BANNER */}
-      <section className="max-w-[1400px] mx-auto px-5 pb-16">
-        <div className="rounded-2xl bg-gradient-to-r from-[#28143e] to-[#15111e] border border-purple-500/20 p-8 md:p-10 flex flex-col md:flex-row justify-between items-center gap-6">
-          <div>
-            <span className="text-purple-300 text-[10px] font-black tracking-[3px]">
-              GAMEFROM'DA SATIŞ YAP
-            </span>
-            <h2 className="text-3xl font-black mt-3">
-              Oyun ürünlerini sen de sat!
-            </h2>
-            <p className="text-gray-400 text-sm mt-3">
-              İlanını oluştur ve oyun topluluğuna ulaş.
+            <div className="photoCount">
+              {images.length}/5 fotoğraf seçildi
+            </div>
+
+            {message && (
+              <div className={`message ${messageType}`}>
+                {message}
+              </div>
+            )}
+
+            <button className="submitButton" type="submit" disabled={loading}>
+              {loading ? 'İlanın gönderiliyor...' : 'İlanı Onaya Gönder →'}
+            </button>
+
+            <p className="secureText">
+              İlanın yönetici onayından sonra yayınlanacaktır.
             </p>
-          </div>
-          <Link href="/sell" className="bg-purple-600 hover:bg-purple-500 rounded-xl px-7 py-4 font-bold text-sm whitespace-nowrap">
-            Ücretsiz ilan oluştur →
-          </Link>
-        </div>
-      </section>
+          </form>
 
-      {/* FOOTER */}
-      <footer className="bg-[#11101a] border-t border-white/10">
-        <div className="max-w-[1400px] mx-auto px-5 py-10">
-          <div className="flex flex-col md:flex-row justify-between gap-7">
-            <div>
-              <img
-                src="/gamefrom-logo.png"
-                alt="GameFrom"
-                className="w-[130px] h-[45px] object-contain"
-              />
-              <p className="text-gray-500 text-xs mt-4">
-                Türkiye'nin oyun pazaryeri.
-              </p>
+          <aside className="sidePanel">
+            <div className="sideCard">
+              <div className="sideIcon">✦</div>
+              <h3>Daha iyi ilan, daha fazla ilgi.</h3>
+              <p>Doğru oyun ve kategori seçimi, alıcıların ürününü daha kolay bulmasını sağlar.</p>
+
+              <div className="tip">
+                <span>01</span>
+                <div>
+                  <strong>Doğru oyunu seç</strong>
+                  <p>İlanını ait olduğu oyuna ekle.</p>
+                </div>
+              </div>
+
+              <div className="tip">
+                <span>02</span>
+                <div>
+                  <strong>Doğru ürün türünü seç</strong>
+                  <p>VP, UC, hesap veya skin kategorisini belirle.</p>
+                </div>
+              </div>
+
+              <div className="tip">
+                <span>03</span>
+                <div>
+                  <strong>Kaliteli görsel kullan</strong>
+                  <p>Ürünün fotoğraflarını ekle.</p>
+                </div>
+              </div>
             </div>
-            <div className="flex flex-wrap gap-6 text-xs text-gray-400">
-              <Link href="/terms">Kullanım şartları</Link>
-              <Link href="/privacy">Gizlilik</Link>
-              <Link href="/kvkk">KVKK</Link>
-              <Link href="/cookies">Çerez politikası</Link>
+
+            <div className="helpCard">
+              <span>GAMEFROM</span>
+              <h3>Oyuncuların pazaryeri.</h3>
+              <p>İlanını oluştur, oyuncularla buluş.</p>
             </div>
-          </div>
-          <div className="border-t border-white/10 mt-8 pt-6 text-xs text-gray-600">
-            © 2026 GameFrom. Tüm hakları saklıdır.
-          </div>
+          </aside>
         </div>
-      </footer>
+      </div>
 
-      <style jsx global>{`
-        .gamefrom-home .accountItem { display:flex; align-items:center; gap:10px; width:100%; padding:11px 12px; border-radius:8px; font-size:13px; text-align:left; }
-        .gamefrom-home .accountItem:not([aria-disabled="true"]):hover { background:#30243f; }
-
-        .gamefrom-home .headerBtn {
-          display:flex;
-          align-items:center;
-          gap:8px;
-          background:#1b1824;
-          border:1px solid rgba(255,255,255,.1);
-          border-radius:10px;
-          padding:12px 14px;
-          font-size:12px;
-          font-weight:700;
-          white-space:nowrap;
+      <style jsx>{`
+        .sellPage {
+          min-height:100vh;
+          background:#090910;
+          color:#f5f3ff;
+          padding:0 20px 70px;
         }
-        .gamefrom-home .filterInput {
-          width:100%;
-          background:#201c2a;
-          color:white;
-          border:1px solid rgba(255,255,255,.12);
-          border-radius:9px;
-          padding:13px;
-          outline:none;
-          font-size:13px;
+        .sellContainer {max-width:1120px;margin:auto}
+        .sellHeader {
+          height:65px;display:flex;align-items:center;
+          justify-content:space-between;border-bottom:1px solid #242233;
         }
-        .gamefrom-home .filterInput:focus {
-          border-color:#853cff;
+        .sellBrand {display:flex;align-items:center;width:110px;height:44px;overflow:hidden}
+        .sellBrand img {width:110px;height:36px;object-fit:contain;object-position:left}
+        .backLink {color:#aaa5bd;text-decoration:none;font-size:14px;display:flex;gap:7px;align-items:center}
+        .backLink:hover {color:#bd96ff}
+        .intro {padding:45px 0 30px}
+        .eyebrow {color:#ae83ff;font-size:11px;font-weight:800;letter-spacing:2px;margin-bottom:15px}
+        .intro h1 {font-size:clamp(32px,5vw,48px);line-height:1.15;letter-spacing:-1.5px;margin:0;font-weight:900}
+        .intro h1 span {color:#a879ff}
+        .intro>p {color:#9994aa;max-width:580px;line-height:1.7;font-size:15px;margin-top:14px}
+        .contentGrid {display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:22px;align-items:start}
+        .sellCard,.sideCard,.helpCard {background:#11111c;border:1px solid #28253a;border-radius:18px}
+        .sellCard {padding:28px}
+        .sectionTitle {display:flex;align-items:center;gap:14px;margin-bottom:25px}
+        .sectionNumber {width:42px;height:42px;display:grid;place-items:center;border-radius:12px;background:#211832;color:#b78aff;font-weight:900;font-size:13px;flex-shrink:0}
+        .sectionTitle h2 {margin:0 0 5px;font-size:18px}
+        .sectionTitle p {margin:0;color:#858095;font-size:12px;line-height:1.5}
+        .gameGrid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+        .gameOption {
+          min-width:0;display:flex;align-items:center;gap:8px;
+          padding:13px 10px;border:1px solid #302c43;
+          border-radius:10px;background:#0b0b14;color:#c8c2d8;
+          font-size:12px;font-weight:700;cursor:pointer;text-align:left;
+        }
+        .gameOption span {flex:1}
+        .gameOption.selected,.categoryOption.selected {
+          border-color:#9865f5;background:#211832;color:#d5baff;
+        }
+        .gameOption:hover,.categoryOption:hover {border-color:#9865f5}
+        .categoryGrid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:25px}
+        .categoryOption {
+          position:relative;display:flex;flex-direction:column;align-items:flex-start;
+          gap:9px;padding:17px 12px;border:1px solid #302c43;
+          border-radius:12px;background:#0b0b14;color:#c8c2d8;
+          text-align:left;cursor:pointer;min-width:0;
+        }
+        .categoryOption strong {font-size:13px}
+        .categoryOption small {font-size:10px;color:#898399;line-height:1.5}
+        .categoryOption>svg:last-child {position:absolute;right:9px;top:9px;color:#b78aff}
+        .selectedSummary {display:grid;grid-template-columns:1fr 1fr;gap:10px;background:#191426;border:1px solid #493568;padding:15px;border-radius:12px;margin-bottom:24px}
+        .selectedSummary span {font-size:11px;color:#9990aa}
+        .selectedSummary strong {font-size:12px;color:#d4baff;text-align:right}
+        .field {margin-bottom:23px}
+        .field label {display:block;color:#c8c2d8;font-size:11px;font-weight:800;letter-spacing:1px;margin-bottom:10px}
+        .field input,.field select,.field textarea {
+          width:100%;box-sizing:border-box;border:1px solid #302c43;
+          background:#0b0b14;color:white;padding:15px;border-radius:10px;
+          outline:none;font:inherit;font-size:14px;
+        }
+        .field input:focus,.field select:focus,.field textarea:focus {border-color:#9865f5}
+        .field input::placeholder,.field textarea::placeholder {color:#656074}
+        .field textarea {resize:vertical;min-height:130px;line-height:1.6}
+        .field small {display:block;color:#777286;font-size:11px;margin-top:8px}
+        .twoColumns {display:grid;grid-template-columns:1fr 1fr;gap:15px}
+        .divider {height:1px;background:#28253a;margin:30px 0}
+        .commissionBox {background:#191426;border:1px solid #493568;border-radius:12px;padding:17px;margin:-5px 0 25px}
+        .commissionRow {display:flex;justify-content:space-between;gap:10px;color:#aaa2bb;font-size:12px;padding:8px 0}
+        .commissionRow strong {color:#f0eaff;white-space:nowrap}
+        .sellerEarnings {border-top:1px solid #3a2c50;margin-top:8px;padding-top:15px}
+        .sellerEarnings strong {color:#a8f0bd;font-size:17px}
+        .commissionBox>p {color:#898399;font-size:11px;line-height:1.5;margin:12px 0 0}
+        .uploadArea {min-height:145px;border:1px dashed #66518f;background:#171322;border-radius:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;cursor:pointer;padding:18px;color:#c5a6ff}
+        .uploadArea:hover {border-color:#b38aff;background:#1c162b}
+        .uploadArea strong {font-size:14px;color:white}
+        .uploadArea span {color:#898399;font-size:11px}
+        .previewGrid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:17px}
+        .previewItem {height:115px;position:relative;border-radius:10px;overflow:hidden;background:#080810;border:1px solid #302c43}
+        .previewItem img {width:100%;height:100%;object-fit:cover}
+        .removeImage {position:absolute;top:6px;right:6px;border:none;background:#17111f;color:white;width:25px;height:25px;border-radius:50%;cursor:pointer;font-size:19px}
+        .mainPhoto {position:absolute;bottom:6px;left:6px;background:#8854e8;color:white;font-size:10px;padding:4px 7px;border-radius:5px}
+        .photoCount {color:#928ba3;font-size:11px;margin-top:12px;text-align:right}
+        .message {padding:13px;border-radius:9px;font-size:13px;margin-top:20px;line-height:1.5;overflow-wrap:anywhere}
+        .message.success {background:#17291f;border:1px solid #285c3b;color:#a5e5b9}
+        .message.error {background:#2b171d;border:1px solid #713343;color:#ffb3c1}
+        .submitButton {width:100%;border:none;border-radius:11px;padding:17px;margin-top:23px;color:white;background:linear-gradient(110deg,#7944d6,#a15ef5);font-size:14px;font-weight:800;cursor:pointer}
+        .submitButton:hover {filter:brightness(1.13)}
+        .submitButton:disabled {opacity:.6;cursor:not-allowed}
+        .secureText {color:#777286;text-align:center;font-size:11px;margin:13px 0 0}
+        .sidePanel {display:flex;flex-direction:column;gap:16px}
+        .sideCard {padding:23px}
+        .sideIcon {width:42px;height:42px;display:grid;place-items:center;border-radius:12px;background:#2a1c40;color:#c29bff;font-size:23px}
+        .sideCard h3 {font-size:19px;line-height:1.4;margin:18px 0 9px}
+        .sideCard>p,.helpCard p {color:#928ba3;font-size:12px;line-height:1.7}
+        .tip {display:flex;gap:12px;border-top:1px solid #292638;padding-top:17px;margin-top:17px}
+        .tip>span {color:#b78aff;font-size:12px;font-weight:900}
+        .tip strong {font-size:12px}
+        .tip p {color:#858095;font-size:11px;margin:5px 0 0;line-height:1.5}
+        .helpCard {padding:22px;background:linear-gradient(135deg,#201532,#12111d)}
+        .helpCard>span {color:#b78aff;font-size:10px;font-weight:900;letter-spacing:2px}
+        .helpCard h3 {margin:12px 0 5px;font-size:18px}
+        .helpCard p {margin-bottom:0}
+        @media(max-width:800px) {
+          .contentGrid {grid-template-columns:1fr}
+          .sidePanel {display:grid;grid-template-columns:1fr 1fr}
+        }
+        @media(max-width:600px) {
+          .gameGrid {grid-template-columns:repeat(2,minmax(0,1fr))}
+          .categoryGrid {grid-template-columns:1fr}
+          .categoryOption {min-height:95px}
+        }
+        @media(max-width:520px) {
+          .sellPage {padding-left:13px;padding-right:13px}
+          .sellCard {padding:20px 15px}
+          .intro {padding:38px 0 25px}
+          .twoColumns {grid-template-columns:1fr;gap:0}
+          .sidePanel {display:flex}
+          .previewGrid {grid-template-columns:repeat(2,minmax(0,1fr))}
         }
       `}</style>
     </main>
