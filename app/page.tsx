@@ -1,11 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Search, ShoppingCart, UserRound, Gamepad2,
-  Coins, Gem, ArrowRight, SlidersHorizontal, X, MessageCircle, ChevronDown, LogOut, Headphones, Wallet, ShoppingBag, PlusCircle, ShieldCheck
+  Coins, Gem, ArrowRight, SlidersHorizontal, X, MessageCircle, ChevronDown, LogOut, Headphones, Wallet, ShoppingBag, PlusCircle, ShieldCheck, Bell, Volume2, VolumeX
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 
@@ -83,6 +83,105 @@ const weaponGroups = {
 const normalize = (v?: string) => (v || '').toLocaleLowerCase('tr-TR').trim();
 const categoryKey = (v?: string) => ['skin & item','skin ve item'].includes(normalize(v)) ? 'skin item' : normalize(v);
 const gameKey = (v?: string) => { const k = normalize(v); return ['cs2','counter-strike 2','counter strike 2'].includes(k) ? 'cs2' : ['pubg','pubg mobile'].includes(k) ? 'pubg' : k; };
+
+type GFNotice = { id: string; title: string; content: string; link: string | null; is_read: boolean; created_at: string };
+
+function NotificationCenter({ userId }: { userId: string }) {
+  const [items, setItems] = useState<GFNotice[]>([]);
+  const [count, setCount] = useState(0);
+  const [open, setOpen] = useState(false);
+  const [sound, setSound] = useState(true);
+  const [ready, setReady] = useState(false);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const audio = useRef<AudioContext | null>(null);
+  const enabled = useRef(true);
+  const root = useRef<HTMLDivElement>(null);
+  const refreshRef = useRef<() => Promise<void>>(async () => {});
+  function play() {
+    const ctx = audio.current;
+    if (!enabled.current || !ctx || ctx.state !== 'running') return;
+    try {
+      [660, 880].forEach((frequency, i) => {
+        const osc = ctx.createOscillator(); const gain = ctx.createGain();
+        const start = ctx.currentTime + i * 0.12;
+        osc.type = 'sine'; osc.frequency.value = frequency;
+        gain.gain.setValueAtTime(0.001, start);
+        gain.gain.exponentialRampToValueAtTime(0.13, start + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.18);
+        osc.connect(gain); gain.connect(ctx.destination); osc.start(start); osc.stop(start + 0.2);
+      });
+    } catch { /* Audio unavailable */ }
+  }
+  useEffect(() => {
+    try { enabled.current = localStorage.getItem('gamefrom-notification-sound') !== 'off'; } catch {}
+    setSound(enabled.current);
+    const unlock = () => {
+      if (!enabled.current) return;
+      try {
+        if (!audio.current) audio.current = new AudioContext();
+        void audio.current.resume().then(() => setReady(audio.current?.state === 'running')).catch(() => {});
+      } catch {}
+    };
+    window.addEventListener('pointerdown', unlock); window.addEventListener('keydown', unlock);
+    return () => { window.removeEventListener('pointerdown', unlock); window.removeEventListener('keydown', unlock); const ctx = audio.current; audio.current = null; if (ctx) void ctx.close().catch(() => {}); };
+  }, []);
+  useEffect(() => {
+    const client = supabase; if (!client || !userId) return;
+    let active = true; let version = 0; let initialized = false;
+    const seen = new Set<string>();
+    async function refresh() {
+      if (!client || !active) return;
+      const v = ++version;
+      const [rows, total] = await Promise.all([
+        client.from('notifications').select('id,title,content,link,is_read,created_at').eq('user_id', userId).order('created_at', {ascending:false}).limit(100),
+        client.from('notifications').select('id', {count:'exact',head:true}).eq('user_id',userId).eq('is_read',false)
+      ]);
+      if (!active || v !== version) return;
+      if (rows.error || total.error) { setError('Bildirimler yüklenemedi.'); return; }
+      const next = (rows.data || []) as GFNotice[];
+      const fresh = initialized && next.some(n => !n.is_read && !seen.has(n.id));
+      next.forEach(n => seen.add(n.id)); initialized = true;
+      setItems(next); setCount(total.count || 0); setError('');
+      if (fresh) play();
+    }
+    refreshRef.current = refresh;
+    const channel = client.channel('home-notifications-'+userId).on('postgres_changes', {event:'*',schema:'public',table:'notifications',filter:'user_id=eq.'+userId}, () => { void refresh(); }).subscribe(status => { if(status==='SUBSCRIBED') void refresh(); });
+    void refresh(); const timer = window.setInterval(() => { void refresh(); }, 10000);
+    return () => { active=false; window.clearInterval(timer); void client.removeChannel(channel); };
+  }, [userId]);
+  useEffect(() => {
+    if (!open) return;
+    const outside = (e: PointerEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false); };
+    const escape = (e: KeyboardEvent) => { if(e.key==='Escape') setOpen(false); };
+    document.addEventListener('pointerdown',outside); document.addEventListener('keydown',escape);
+    return () => { document.removeEventListener('pointerdown',outside); document.removeEventListener('keydown',escape); };
+  }, [open]);
+  function toggleSound() {
+    const next = !enabled.current; enabled.current=next; setSound(next);
+    try { localStorage.setItem('gamefrom-notification-sound',next?'on':'off'); } catch {}
+    if(next) { try { if(!audio.current) audio.current=new AudioContext(); void audio.current.resume().then(()=>{setReady(true);play();}).catch(()=>{}); } catch {} }
+  }
+  async function mark(id?: string) {
+    if(!supabase || busy) return false;
+    setBusy(true);
+    try {
+      let q=supabase.from('notifications').update({is_read:true}).eq('user_id',userId).eq('is_read',false);
+      if(id) q=q.eq('id',id);
+      const {error:err}=await q; if(err) throw err;
+      await refreshRef.current(); return true;
+    } catch {setError('Bildirim okundu olarak işaretlenemedi.');return false;} finally {setBusy(false);}
+  }
+  const router=useRouter();
+  return <div ref={root} className="relative shrink-0">
+    <button type="button" aria-label={`Bildirimler, ${count} okunmamış`} aria-expanded={open} onClick={()=>setOpen(v=>!v)} className="relative flex items-center justify-center w-11 h-11 rounded-xl border border-white/10 bg-[#1b1824] hover:bg-purple-500/20"><Bell size={21} className="text-purple-300"/>{count>0&&<span className="absolute -top-1 -right-1 bg-red-600 text-white rounded-full min-w-[20px] h-5 px-1 text-[10px] font-bold flex items-center justify-center">{count>99?'99+':count}</span>}</button>
+    {open&&<section aria-label="Bildirim merkezi" className="fixed left-3 right-3 top-[112px] md:absolute md:left-auto md:right-0 md:top-full md:mt-2 md:w-[380px] z-[70] bg-[#1b1824] border border-white/10 rounded-2xl shadow-2xl overflow-hidden">
+      <div className="p-4 border-b border-white/10"><div className="flex items-center justify-between gap-2"><h2 className="font-bold text-lg">Bildirimler</h2><button type="button" onClick={toggleSound} className="flex items-center gap-1 text-xs text-purple-300" aria-pressed={sound}>{sound?<Volume2 size={17}/>:<VolumeX size={17}/>} {sound?'Ses açık':'Ses kapalı'}</button><button type="button" onClick={()=>setOpen(false)} aria-label="Kapat"><X size={18}/></button></div><div className="flex justify-between items-center mt-3 text-xs"><span className="text-gray-400">{count} okunmamış</span><button disabled={busy||count===0} onClick={()=>void mark()} className="text-purple-300 disabled:opacity-40">Tümünü okundu işaretle</button></div>{sound&&!ready&&<p className="text-xs text-gray-400 mt-2">Sesi etkinleştirmek için sayfaya tıkla.</p>}</div>
+      {error&&<p role="alert" className="p-3 text-red-300 text-xs">{error}</p>}
+      <div className="max-h-[55vh] overflow-y-auto">{items.length===0?<p className="p-8 text-center text-gray-400 text-sm">Henüz bildirim yok.</p>:items.map(n=><button key={n.id} type="button" disabled={busy} onClick={async()=>{if(!n.is_read&&!(await mark(n.id)))return;setOpen(false);if(n.link&&/^\/(?:orders|profile|messages\/[a-zA-Z0-9-]+|product\/[a-zA-Z0-9-]+)$/.test(n.link))router.push(n.link);}} className={'w-full text-left flex gap-3 p-4 border-b border-white/5 hover:bg-white/5 '+(!n.is_read?'bg-purple-500/10':'')}><Bell size={18} className="text-purple-400 shrink-0 mt-1"/><span className="min-w-0 flex-1"><span className="block font-bold text-sm break-words">{n.title}</span><span className="block text-xs text-gray-400 mt-1 break-words">{n.content}</span><span className="block text-[10px] text-gray-500 mt-2">{new Date(n.created_at).toLocaleString('tr-TR')}</span></span>{!n.is_read&&<span className="w-2 h-2 rounded-full bg-purple-400 shrink-0 mt-2"/>}</button>)}</div><p className="p-3 text-center text-xs text-gray-400">Son 100 bildirim</p>
+    </section>}
+  </div>;
+}
 
 export default function HomePage() {
   const router = useRouter();
@@ -303,13 +402,13 @@ export default function HomePage() {
 
       {/* HEADER */}
       <header className="sticky top-0 z-50 bg-[#100e17]/95 backdrop-blur border-b border-white/10">
-        <div className="max-w-[1400px] mx-auto px-5 min-h-[75px] flex items-center gap-6">
+        <div className="max-w-[1400px] mx-auto px-3 md:px-5 min-h-[75px] flex items-center gap-2 md:gap-3">
 
           <Link href="/" className="shrink-0">
             <img
               src="/gamefrom-logo.png"
               alt="GameFrom"
-              className="w-[145px] h-[48px] object-contain"
+              className="w-[90px] md:w-[145px] h-[48px] object-contain"
             />
           </Link>
 
@@ -318,14 +417,14 @@ export default function HomePage() {
               e.preventDefault();
               search();
             }}
-            className="flex-1 flex items-center bg-[#1c1925] border border-white/10 rounded-xl px-4 h-12"
+            className="min-w-0 flex-1 flex items-center bg-[#1c1925] border border-white/10 rounded-xl px-4 h-12"
           >
             <Search size={18} className="text-gray-500" />
             <input
               value={query}
               onChange={e => setQuery(e.target.value)}
               placeholder="Oyun, ürün veya ilan ara..."
-              className="w-full bg-transparent outline-none px-3 text-sm"
+              className="min-w-0 w-full bg-transparent outline-none px-3 text-sm"
             />
             {query && (
               <button type="button" onClick={() => setQuery('')}>
@@ -333,6 +432,8 @@ export default function HomePage() {
               </button>
             )}
           </form>
+
+          {user && userId && <NotificationCenter key={userId} userId={userId}/> }
 
           <div className="hidden md:flex items-center gap-2">
             <Link href="/cart" className="headerBtn">
