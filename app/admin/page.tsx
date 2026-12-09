@@ -44,6 +44,14 @@ type User = {
   created_at: string;
 };
 
+type Order = {
+  id: string; buyer_id: string | null; seller_id: string | null;
+  product_id: string | null; quantity: number; total_price: number;
+  commission_amount: number | null; status: string; payment_status: string;
+  delivery_status: string; created_at: string; is_test: boolean;
+  test_payment_confirmed_at: string | null;
+};
+
 const menus = [
   { id: 'dashboard', name: 'Genel Bakış', icon: LayoutDashboard },
   { id: 'products', name: 'İlan Yönetimi', icon: Package },
@@ -73,6 +81,8 @@ export default function AdminPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [active, setActive] = useState('dashboard');
   const [products, setProducts] = useState<Product[]>([]);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [ordersError, setOrdersError] = useState('');
   const [users, setUsers] = useState<User[]>([]);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
@@ -89,14 +99,17 @@ export default function AdminPage() {
     setError('');
 
     try {
-      const [productResult, userResult] = await Promise.all([
+      const [productResult, userResult, orderResult] = await Promise.all([
         supabase
           .from('products')
           .select('*')
           .order('created_at', { ascending: false }),
         supabase.rpc('admin_list_users'),
+        supabase.from('orders').select('id,buyer_id,seller_id,product_id,quantity,total_price,commission_amount,status,payment_status,delivery_status,created_at,is_test,test_payment_confirmed_at').order('created_at', { ascending: false }).limit(100),
       ]);
 
+      setOrdersError(orderResult.error ? orderResult.error.message : '');
+      setOrders((orderResult.data || []) as Order[]);
       if (productResult.error) throw productResult.error;
       if (userResult.error) throw userResult.error;
 
@@ -204,6 +217,20 @@ export default function AdminPage() {
     }
   }
 
+  async function confirmPayment(id: string) {
+    if (!supabase || !authorized || updating) return;
+    if (!window.confirm('Yalnızca test ödemesi onaylanacak. Devam edilsin mi?')) return;
+    setUpdating(id); setError(''); setMessage('');
+    try {
+      const { error } = await supabase.rpc('confirm_test_payment', { p_order_id: id });
+      if (error) throw error;
+      setMessage('Test ödemesi onaylandı. Gerçek ödeme alınmadı.');
+      await loadData();
+    } catch (err: unknown) {
+      setError(err && typeof err === 'object' && 'message' in err ? String(err.message) : 'Onay başarısız.');
+    } finally { setUpdating(''); }
+  }
+
   async function logout() {
     if (!supabase) return;
 
@@ -238,6 +265,11 @@ export default function AdminPage() {
       .toLocaleLowerCase('tr-TR')
       .includes(search.toLocaleLowerCase('tr-TR'))
   );
+
+  const userName = (id: string | null) => users.find(u => u.id === id)?.username || id || '-';
+  const productName = (id: string | null) => products.find(p => p.id === id)?.title || id || '-';
+  const awaitingPayment = orders.filter(o => o.is_test && o.status === 'pending' && o.payment_status === 'unpaid' && o.delivery_status === 'waiting' && !o.test_payment_confirmed_at);
+  const filteredOrders = orders.filter(o => (filter === 'all' || (filter === 'test_waiting' ? awaitingPayment.some(a => a.id === o.id) : o.status === filter)) && `${o.id} ${productName(o.product_id)} ${userName(o.buyer_id)} ${userName(o.seller_id)} ${o.buyer_id} ${o.seller_id}`.toLocaleLowerCase('tr-TR').includes(search.toLocaleLowerCase('tr-TR')));
 
   function statusBadge(status: string) {
     const label =
@@ -337,6 +369,7 @@ export default function AdminPage() {
                 <Icon size={19} />
                 <span>{item.name}</span>
 
+                {item.id === 'orders' && awaitingPayment.length > 0 && <b className="notification">{awaitingPayment.length}</b>}
                 {item.id === 'products' && pending.length > 0 && (
                   <b className="notification">
                     {pending.length}
@@ -741,7 +774,33 @@ export default function AdminPage() {
             </div>
           )}
 
-          {!['dashboard', 'products', 'users'].includes(active) && (
+          {active === 'orders' && (
+            <>
+              <div className="stats">
+                {[['Listelenen sipariş', orders.length], ['Bekleyen', orders.filter(o => o.status === 'pending').length], ['Tamamlanan', orders.filter(o => o.status === 'completed').length], ['İptal edilen', orders.filter(o => o.status === 'cancelled').length]].map(([label, count]) => (
+                  <div className="stat" key={label}><p>{label}</p><h2>{count}</h2></div>
+                ))}
+              </div>
+              <div className="panel">
+                <div className="panel-header"><div><h2>Sipariş Yönetimi</h2><p>Son 100 sipariş · Test onayı gerçek ödeme değildir.</p></div><button className="secondary" onClick={loadData} disabled={refreshing || !!updating}><RefreshCw size={16}/> Yenile</button></div>
+                {ordersError && <div className="error">Siparişler yüklenemedi: {ordersError}</div>}
+                <div className="toolbar"><div className="search"><Search size={18}/><input placeholder="Sipariş, ürün veya kullanıcı ara..." value={search} onChange={e => setSearch(e.target.value)}/></div><select value={filter} onChange={e => setFilter(e.target.value)}><option value="all">Tümü</option><option value="pending">Bekleyen</option><option value="test_waiting">Test onayı bekleyen</option><option value="completed">Tamamlanan</option><option value="cancelled">İptal edilen</option></select></div>
+                <div className="table-wrap"><table><thead><tr><th>Sipariş / Ürün</th><th>Alıcı</th><th>Satıcı</th><th>Tutar / Komisyon</th><th>Durum</th><th>Ödeme</th><th>Teslimat</th><th>İşlem</th></tr></thead><tbody>
+                  {filteredOrders.map(o => <tr key={o.id}>
+                    <td><strong>{productName(o.product_id)}</strong><div className="muted" title={o.id}>{o.id.slice(0,8)} · {date(o.created_at)} · {o.quantity} adet</div><small>{o.is_test ? 'TEST' : 'Gerçek sipariş'}</small></td>
+                    <td title={o.buyer_id || ''}>{userName(o.buyer_id)}</td><td title={o.seller_id || ''}>{userName(o.seller_id)}</td>
+                    <td>{money(o.total_price)}<div className="muted">Komisyon: {o.commission_amount == null ? '-' : money(o.commission_amount)}</div></td>
+                    <td><span className={`status ${o.status === 'completed' ? 'approved' : o.status === 'cancelled' ? 'rejected' : 'pending'}`}>{({pending:'Bekliyor',completed:'Tamamlandı',cancelled:'İptal edildi'} as Record<string,string>)[o.status] || o.status}</span></td>
+                    <td>{o.payment_status === 'unpaid' ? 'Ödenmedi' : o.payment_status}{o.is_test && o.test_payment_confirmed_at && <div className="muted">Test onaylandı</div>}</td>
+                    <td>{o.delivery_status === 'waiting' ? 'Bekliyor' : o.delivery_status === 'delivered' ? 'Teslim edildi' : o.delivery_status}</td>
+                    <td>{awaitingPayment.some(a => a.id === o.id) ? <button className="approve" disabled={!!updating || refreshing} onClick={() => confirmPayment(o.id)}><CheckCircle size={16}/>{updating === o.id ? 'Onaylanıyor...' : 'Test ödemesini onayla'}</button> : <small>İşlem yok</small>}</td>
+                  </tr>)}
+                </tbody></table>{!ordersError && filteredOrders.length === 0 && <div className="empty">Sipariş bulunamadı.</div>}</div>
+              </div>
+            </>
+          )}
+
+          {!['dashboard', 'products', 'users', 'orders'].includes(active) && (
             <div className="panel coming-soon">
               <div className="coming-icon">
                 <Lock size={35} />
