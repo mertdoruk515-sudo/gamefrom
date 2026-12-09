@@ -3,7 +3,6 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { supabase } from '../../lib/supabase';
 
 function createSecurityCode() {
@@ -18,7 +17,6 @@ function createSecurityCode() {
 }
 
 export default function LoginPage() {
-  const router = useRouter();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -79,23 +77,27 @@ export default function LoginPage() {
 
       if (loginError) throw loginError;
 
-      if (!data.user) {
-        throw new Error('Kullanıcı bilgisi alınamadı.');
+      if (!data.user || !data.session) {
+        throw new Error('GF-L01: Kullanıcı veya oturum bilgisi alınamadı.');
       }
 
       const { data: factorsData, error: factorsError } =
         await supabase.auth.mfa.listFactors();
 
-      if (!factorsError && factorsData?.totp?.length) {
+      if (factorsError) throw factorsError;
+
+      if (factorsData?.totp?.length) {
         const verifiedFactor = factorsData.totp.find(
           (factor) => factor.status === 'verified'
         );
 
         if (verifiedFactor) {
-          const { data: assuranceData } =
+          const { data: assuranceData, error: assuranceError } =
             await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
 
-          if (assuranceData?.nextLevel === 'aal2') {
+          if (assuranceError) throw assuranceError;
+
+          if (assuranceData?.nextLevel === 'aal2' && assuranceData.currentLevel !== 'aal2') {
             const { data: challengeData, error: challengeError } =
               await supabase.auth.mfa.challenge({
                 factorId: verifiedFactor.id,
@@ -113,9 +115,17 @@ export default function LoginPage() {
       }
 
       setSuccess('Giriş başarılı! Yönlendiriliyorsunuz...');
-      router.push('/');
-      router.refresh();
+      const { data: saved, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      if (!saved.session) throw new Error('GF-L02: Oturum kaydedilemedi.');
+      const { data: checked, error: userError } = await supabase.auth.getUser();
+      if (userError) throw userError;
+      if (!checked.user || checked.user.id !== saved.session.user.id) {
+        throw new Error('GF-L03: Oturum doğrulanamadı.');
+      }
+      window.location.assign('/');
     } catch (err: unknown) {
+      await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
       const message =
         err instanceof Error ? err.message : 'Giriş yapılamadı.';
 
@@ -148,10 +158,20 @@ export default function LoginPage() {
       });
 
       if (verifyError) throw verifyError;
+      const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (assuranceError) throw assuranceError;
+      if (assurance?.currentLevel !== 'aal2') throw new Error('İki faktörlü doğrulama tamamlanamadı.');
 
       setSuccess('Hesabınız doğrulandı. Yönlendiriliyorsunuz...');
-      router.push('/');
-      router.refresh();
+      const { data: saved, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      if (!saved.session) throw new Error('GF-L02: Oturum kaydedilemedi.');
+      const { data: checked, error: userError } = await supabase.auth.getUser();
+      if (userError) throw userError;
+      if (!checked.user || checked.user.id !== saved.session.user.id) {
+        throw new Error('GF-L03: Oturum doğrulanamadı.');
+      }
+      window.location.assign('/');
     } catch (err: unknown) {
       setError(
         err instanceof Error
@@ -411,7 +431,11 @@ export default function LoginPage() {
 
               <button
                 className="back-button"
-                onClick={() => {
+                onClick={async () => {
+                  if (supabase) {
+                    const { error } = await supabase.auth.signOut({ scope: 'local' });
+                    if (error) { setError(error.message); return; }
+                  }
                   setMfaRequired(false);
                   setMfaCode('');
                   setError('');
