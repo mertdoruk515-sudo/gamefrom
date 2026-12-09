@@ -101,6 +101,16 @@ const DETAILS: Record<string, Record<string, string[]>> = {
   },
 };
 
+const weaponGroups = {
+  Tabancalar: ['Glock-18','USP-S','P2000','P250','Desert Eagle','Dual Berettas','Five-SeveN','Tec-9','CZ75-Auto','R8 Revolver'],
+  Tüfekler: ['AK-47','M4A4','M4A1-S','FAMAS','Galil AR','AUG','SG 553','AWP','SSG 08','SCAR-20','G3SG1'],
+  SMG: ['MAC-10','MP9','MP7','MP5-SD','UMP-45','P90','PP-Bizon'],
+  Ağır: ['Nova','XM1014','MAG-7','Sawed-Off','M249','Negev'],
+  Bıçaklar: ['Bayonet','Bowie Knife','Butterfly Knife','Classic Knife','Falchion Knife','Flip Knife','Gut Knife','Huntsman Knife','Karambit','Kukri Knife','M9 Bayonet','Navaja Knife','Nomad Knife','Paracord Knife','Shadow Daggers','Skeleton Knife','Stiletto Knife','Survival Knife','Talon Knife','Ursus Knife'],
+  Eldivenler: ['Sport Gloves','Driver Gloves','Hand Wraps','Moto Gloves','Specialist Gloves','Hydra Gloves','Bloodhound Gloves','Broken Fang Gloves'],
+  Diğer: ['Zeus x27','Sticker','Charm','Ajan','Kasa','Anahtar','Müzik Kiti','Graffiti','Pin','Name Tag']
+};
+
 export default function SellPage() {
   const router = useRouter();
 
@@ -109,6 +119,12 @@ export default function SellPage() {
   const [category, setCategory] = useState('Oyun Parası');
   const [game, setGame] = useState('Valorant');
   const [detailType, setDetailType] = useState('Valorant VP');
+  const [model, setModel] = useState('');
+  const [skin, setSkin] = useState('');
+  const [wear, setWear] = useState('');
+  const [floatValue, setFloatValue] = useState('');
+  const [variant, setVariant] = useState('');
+  const isCS2 = game === 'Counter-Strike 2' && category === 'Skin & Item';
   const [price, setPrice] = useState('');
   const [stock, setStock] = useState('1');
   const [images, setImages] = useState<File[]>([]);
@@ -150,6 +166,7 @@ export default function SellPage() {
   useEffect(() => {
     const options = DETAILS[game]?.[category] || ['Diğer'];
     setDetailType(options[0]);
+    setModel(''); setSkin(''); setWear(''); setFloatValue(''); setVariant('');
   }, [game, category]);
 
   function showMessage(text: string, type: 'success' | 'error' = 'error') {
@@ -213,6 +230,14 @@ export default function SellPage() {
       return;
     }
 
+    if (isCS2 && (!model || !skin.trim())) {
+      showMessage('CS2 eşya modelini ve skin veya eşya adını gir.');
+      return;
+    }
+    if (isCS2 && floatValue !== '' && (!Number.isFinite(Number(floatValue)) || Number(floatValue) < 0 || Number(floatValue) > 1)) {
+      showMessage('Float değeri 0 ile 1 arasında olmalı.');
+      return;
+    }
     setLoading(true);
     setMessage('');
 
@@ -252,7 +277,11 @@ export default function SellPage() {
       }
 
       const finalDescription =
-        `Ürün türü: ${detailType}\n\n${description.trim()}`;
+        `Ürün türü: ${detailType}\n\n${isCS2 ? [
+          `Model: ${model}`, `Skin / eşya: ${skin.trim()}`,
+          wear && `Aşınma: ${wear}`, floatValue !== '' && `Float: ${floatValue}`,
+          variant && `Özellik: ${variant}`
+        ].filter(Boolean).join('\n') + '\n\n' : ''}${description.trim()}`;
 
       const { error: insertError } = await supabase
         .from('products')
@@ -280,6 +309,7 @@ export default function SellPage() {
       setPrice('');
       setStock('1');
       setImages([]);
+      setModel(''); setSkin(''); setWear(''); setFloatValue(''); setVariant('');
 
 
     } catch (error) {
@@ -389,6 +419,21 @@ export default function SellPage() {
             </div>
 
             <div className="divider" />
+
+            {isCS2 && <section>
+              <div className="sectionTitle"><div><h2>CS2 eşya bilgileri</h2><p>Alıcıların filtrelerle ilanını bulabilmesi için bilgileri doğru gir.</p></div></div>
+              <div className="field"><label>SİLAH / BIÇAK / EŞYA MODELİ</label>
+                <select required value={model} onChange={e => {setModel(e.target.value); setSkin(''); setWear(''); setFloatValue(''); setVariant('');}}>
+                  <option value="">Model seç</option>
+                  {Object.entries(weaponGroups).map(([group, items]) => <optgroup key={group} label={group}>{items.map(item => <option key={item} value={item}>{item}</option>)}</optgroup>)}
+                </select>
+              </div>
+              <div className="field"><label>SKIN / EŞYA ADI</label><input required maxLength={150} value={skin} onChange={e => setSkin(e.target.value)} placeholder="Örn: Redline, Doppler, Fade" /></div>
+              <div className="field"><label>AŞINMA DURUMU</label><select value={wear} onChange={e => setWear(e.target.value)}><option value="">Uygulanamaz / belirtilmedi</option>{['Factory New','Minimal Wear','Field-Tested','Well-Worn','Battle-Scarred'].map(w => <option key={w}>{w}</option>)}</select></div>
+              <div className="field"><label>FLOAT DEĞERİ (İSTEĞE BAĞLI)</label><input type="number" min="0" max="1" step="any" value={floatValue} onChange={e => setFloatValue(e.target.value)} placeholder="0.012345" /></div>
+              <div className="field"><label>ÖZEL ÖZELLİK</label><select value={variant} onChange={e => setVariant(e.target.value)}><option value="">Standart / uygulanamaz</option><option>StatTrak™</option><option>Souvenir</option></select></div>
+              <div className="divider" />
+            </section>}
 
             {/* 04 ÜRÜN BİLGİLERİ */}
             <div className="sectionTitle">
