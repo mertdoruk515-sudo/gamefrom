@@ -68,6 +68,7 @@ const date = (value: string) =>
 
 export default function AdminPage() {
   const [authorized, setAuthorized] = useState(false);
+  const [accessError, setAccessError] = useState('');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [active, setActive] = useState('dashboard');
@@ -115,31 +116,45 @@ export default function AdminPage() {
 
   useEffect(() => {
     async function checkAdmin() {
-      if (!supabase) {
-        setLoading(false);
-        return;
-      }
-
+      setAccessError('');
       try {
-        const { data: authData } = await supabase.auth.getUser();
+        if (!supabase) {
+          setAccessError('GF-01: Supabase bağlantı ayarları eksik. Vercel ortam değişkenlerini kontrol et.');
+          return;
+        }
 
-        if (!authData.user) {
-          setLoading(false);
+        const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError) {
+          setAccessError('GF-02: Oturum hatası: ' + sessionError.message);
+          return;
+        }
+        if (!sessionData.session) {
+          setAccessError('GF-03: Bu tarayıcı sekmesinde oturum bulunamadı. Aynı site adresinde giriş yap.');
+          return;
+        }
+
+        const { data: authData, error: authError } = await supabase.auth.getUser();
+        if (authError || !authData.user) {
+          setAccessError('GF-04: Kullanıcı doğrulanamadı. ' + (authError?.message || 'Kullanıcı bulunamadı.'));
           return;
         }
 
         const { data, error } = await supabase.rpc('is_admin');
-
-        if (error || data !== true) {
-          setLoading(false);
+        if (error) {
+          setAccessError('GF-05: Yönetici doğrulama hatası: ' + error.code + ' - ' + error.message);
+          return;
+        }
+        if (data !== true) {
+          setAccessError('GF-06: Bu hesabın yönetici yetkisi bulunamadı.');
           return;
         }
 
         setEmail(authData.user.email || '');
         setAuthorized(true);
         await loadData();
-      } catch {
+      } catch (err: unknown) {
         setAuthorized(false);
+        setAccessError('GF-07: Beklenmeyen bağlantı hatası: ' + (err instanceof Error ? err.message : 'Bilinmeyen hata'));
       } finally {
         setLoading(false);
       }
@@ -278,8 +293,15 @@ export default function AdminPage() {
       }}>
         <div>
           <ShieldCheck size={65} color="#a78bfa" />
-          <h1>Yetkisiz Erişim</h1>
-          <p>Bu sayfaya yalnızca yöneticiler erişebilir.</p>
+          <h1 style={{ fontSize: 24, margin: '16px 0' }}>Yönetici erişimi doğrulanamadı</h1>
+          <p style={{ maxWidth: 540, margin: '12px auto', lineHeight: 1.7, color: '#fca5a5', overflowWrap: 'anywhere' }}>
+            {accessError || 'Yönetici yetkisi doğrulanamadı.'}
+          </p>
+          <p style={{ margin: '16px 0' }}>
+            <Link href="/login" style={{ color: '#c4b5fd' }}>Giriş yap</Link>
+            {' · '}
+            <button onClick={() => window.location.reload()} style={{ color: '#c4b5fd', cursor: 'pointer' }}>Tekrar dene</button>
+          </p>
           <Link href="/" style={{ color: '#a78bfa' }}>
             Ana sayfaya dön
           </Link>
