@@ -14,6 +14,21 @@ export default function OrdersPage(){
  const [loading,setLoading]=useState(true);
  const [error,setError]=useState('');
  const [login,setLogin]=useState(false);
+ const [cancelling,setCancelling]=useState<string|null>(null);
+ const [notice,setNotice]=useState('');
+ async function cancelOrder(o:Order){
+   if(!supabase || cancelling) return;
+   if(!window.confirm('Bu ödenmemiş test siparişini iptal etmek istiyor musun?')) return;
+   setCancelling(o.id); setNotice('');
+   try {
+     const {error}=await supabase.rpc('cancel_order',{p_order_id:o.id});
+     if(error){setNotice(error.message);return;}
+     setOrders(previous=>previous.map(row=>row.id===o.id?{...row,status:'cancelled'}:row));
+     setNotice('Sipariş iptal edildi.');
+   } catch {setNotice('İşlem doğrulanamadı. Tekrar denemeden önce sayfayı yenile.');}
+   finally {setCancelling(null);}
+ }
+
  useEffect(()=>{
  let active=true;
  async function load(){
@@ -40,6 +55,7 @@ export default function OrdersPage(){
  <section className="max-w-6xl mx-auto px-5 py-10"><Link href="/" className="text-sm text-gray-400">← Ana sayfa</Link><h1 className="text-4xl font-black mt-5">Siparişlerim</h1><p className="text-gray-400 mt-2">Alış ve satış işlemlerini takip et.</p>
  <div className="my-6 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-200">Test aşaması: Gerçek ödeme alınmaz. Ödenmemiş siparişler için ürün teslim etme.</div>
  <div className="flex gap-3 mb-6">{(['buyer','seller'] as const).map(t=><button key={t} onClick={()=>setTab(t)} className={`px-5 py-3 rounded-xl font-bold ${tab===t?'bg-purple-600':'bg-[#201d2c] text-gray-300'}`}>{t==='buyer'?'Satın Aldıklarım':'Satışlarım'}</button>)}</div>
- {loading?<p>Yükleniyor...</p>:login?<Link href="/login" className="text-purple-400">Siparişlerini görmek için giriş yap.</Link>:error?<p role="alert" className="text-red-400">{error}</p>:visible.length===0?<div className="rounded-2xl bg-[#14131e] border border-white/10 p-12 text-center text-gray-400">Henüz bu bölümde siparişin yok.</div>:<div className="space-y-4">{visible.map(o=><article key={o.id} className="rounded-2xl bg-[#14131e] border border-white/10 p-6"><div className="flex flex-wrap justify-between gap-4"><div><p className="text-xs text-gray-400 break-all">Sipariş: {o.id}</p><h2 className="text-xl font-bold mt-2">{o.product_id?titles[o.product_id]||'Oyun ürünü':'Ürün bilgisi yok'}</h2><p className="text-sm text-gray-400 mt-2">{o.created_at?new Date(o.created_at).toLocaleString('tr-TR'):'—'} · {o.quantity} adet</p></div><div className="text-purple-400 text-2xl font-black">{money(o.total_price)}</div></div><div className="grid sm:grid-cols-3 gap-3 mt-5 text-sm">{[['Sipariş',o.status],['Ödeme',o.payment_status],['Teslimat',o.delivery_status]].map(([name,value])=><div key={name} className="bg-[#201d2c] rounded-xl p-3"><p className="text-gray-400">{name}</p><p className="font-bold mt-1">{labels[value]||value}</p></div>)}</div>{tab==='seller'&&<div className="mt-4 text-sm text-gray-300">Komisyon: {money(o.commission_amount)} · Tahmini net kazanç: {money(o.seller_earnings)} (ödenmiş bakiye değildir)</div>}{o.product_id&&<Link href={`/product/${o.product_id}`} className="inline-block mt-4 text-sm text-purple-400">Ürünü görüntüle</Link>}</article>)}</div>}
+ {notice&&<p role="status" className="mb-5 rounded-xl border border-purple-500/30 p-4 text-sm">{notice}</p>}
+ {loading?<p>Yükleniyor...</p>:login?<Link href="/login" className="text-purple-400">Siparişlerini görmek için giriş yap.</Link>:error?<p role="alert" className="text-red-400">{error}</p>:visible.length===0?<div className="rounded-2xl bg-[#14131e] border border-white/10 p-12 text-center text-gray-400">Henüz bu bölümde siparişin yok.</div>:<div className="space-y-4">{visible.map(o=><article key={o.id} className="rounded-2xl bg-[#14131e] border border-white/10 p-6"><div className="flex flex-wrap justify-between gap-4"><div><p className="text-xs text-gray-400 break-all">Sipariş: {o.id}</p><h2 className="text-xl font-bold mt-2">{o.product_id?titles[o.product_id]||'Oyun ürünü':'Ürün bilgisi yok'}</h2><p className="text-sm text-gray-400 mt-2">{o.created_at?new Date(o.created_at).toLocaleString('tr-TR'):'—'} · {o.quantity} adet</p></div><div className="text-purple-400 text-2xl font-black">{money(o.total_price)}</div></div><div className="grid sm:grid-cols-3 gap-3 mt-5 text-sm">{[['Sipariş',o.status],['Ödeme',o.payment_status],['Teslimat',o.delivery_status]].map(([name,value])=><div key={name} className="bg-[#201d2c] rounded-xl p-3"><p className="text-gray-400">{name}</p><p className="font-bold mt-1">{labels[value]||value}</p></div>)}</div>{tab==='seller'&&o.status!=='cancelled'&&<div className="mt-4 text-sm text-gray-300">Komisyon: {money(o.commission_amount)} · Tahmini net kazanç: {money(o.seller_earnings)} (ödenmiş bakiye değildir)</div>}{o.product_id&&<Link href={`/product/${o.product_id}`} className="inline-block mt-4 text-sm text-purple-400">Ürünü görüntüle</Link>}{o.status==='pending'&&o.payment_status==='unpaid'&&o.delivery_status==='waiting'&&<button type="button" disabled={cancelling!==null} onClick={()=>void cancelOrder(o)} className="block mt-4 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm font-bold text-red-400 disabled:opacity-50">{cancelling===o.id?'İptal ediliyor...':'Siparişi İptal Et'}</button>}</article>)}</div>}
  </section></main>;
 }
