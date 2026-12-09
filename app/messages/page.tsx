@@ -89,7 +89,7 @@ export default function MessagesPage() {
           .or(`buyer_id.eq.${currentUser},seller_id.eq.${currentUser}`)
           .order('created_at', { ascending: false });
 
-      if (conversationError) throw conversationError;
+      if (conversationError) throw new Error('Konuşmalar: ' + conversationError.message);
 
       const conversationList = (conversations || []) as Conversation[];
 
@@ -126,9 +126,9 @@ export default function MessagesPage() {
           .in('id', otherUserIds)
       ]);
 
-      if (productsError) throw productsError;
-      if (messagesError) throw messagesError;
-      if (profilesError) throw profilesError;
+      if (productsError) console.warn('Ürün bilgileri:', productsError);
+      if (messagesError) throw new Error('Mesajlar: ' + messagesError.message);
+      if (profilesError) console.warn('Profil bilgileri:', profilesError);
 
       const productMap = new Map(
         ((products || []) as Product[]).map(p => [String(p.id), p])
@@ -165,13 +165,17 @@ export default function MessagesPage() {
         };
       });
 
+      result.sort((a, b) =>
+        new Date(b.lastMessage?.created_at || b.conversation.created_at).getTime() -
+        new Date(a.lastMessage?.created_at || a.conversation.created_at).getTime()
+      );
       setItems(result);
     } catch (err) {
       console.error('Mesajlar yüklenemedi:', err);
       setError(
-        err instanceof Error
-          ? err.message
-          : 'Mesajlar yüklenirken hata oluştu.'
+        err instanceof Error ? err.message :
+        typeof err === 'object' && err !== null && 'message' in err
+          ? String(err.message) : 'Mesajlar yüklenirken hata oluştu.'
       );
     }
 
@@ -267,11 +271,15 @@ export default function MessagesPage() {
             <RefreshCw className="animate-spin mx-auto mb-4" size={30} />
             Mesajlar yükleniyor...
           </div>
+        ) : error ? (
+          <div className="text-center py-12">
+            <button onClick={loadMessages} className="bg-purple-600 px-6 py-3 rounded-xl font-bold">Tekrar dene</button>
+          </div>
         ) : filteredItems.length === 0 ? (
           <div className="bg-[#151521] border border-white/10 rounded-3xl py-20 px-5 text-center">
             <MessageCircle size={55} className="mx-auto text-purple-400 mb-5" />
             <h2 className="text-xl font-black mb-2">
-              Henüz mesajın yok
+              {search.trim() ? 'Aramana uygun sohbet bulunamadı' : 'Henüz mesajın yok'}
             </h2>
             <p className="text-gray-400 text-sm mb-7">
               Bir ilana girerek satıcıyla konuşmaya başlayabilirsin.
