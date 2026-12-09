@@ -27,6 +27,33 @@ export default function ProfilePage() {
  const [password,setPassword]=useState('');
  const [repeat,setRepeat]=useState('');
  const [busy,setBusy]=useState(false);
+ const [setup,setSetup]=useState<{id:string;qr:string;secret:string}|null>(null);
+ const [otp,setOtp]=useState('');
+ const [mfaBusy,setMfaBusy]=useState(false);
+ async function startMfa(){
+  if(!supabase||mfaBusy||mfa!==false||setup)return;
+  setMfaBusy(true);setNotice('');
+  try{
+   const {data,error}=await supabase.auth.mfa.enroll({factorType:'totp',issuer:'GameFrom'});
+   if(error||!data)throw error||new Error('Kurulum başlatılamadı.');
+   setSetup({id:data.id,qr:data.totp.qr_code,secret:data.totp.secret});setOtp('');
+  }catch(e){setNotice(e instanceof Error?e.message:'Authenticator kurulamadı.');}finally{setMfaBusy(false);}
+ }
+ async function verifyMfa(){
+  if(!supabase||!setup||mfaBusy||!/^\d{6}$/.test(otp))return;
+  setMfaBusy(true);setNotice('');
+  try{
+   const {error}=await supabase.auth.mfa.challengeAndVerify({factorId:setup.id,code:otp});
+   if(error)throw error;
+   setMfa(true);setSetup(null);setOtp('');setNotice('Authenticator başarıyla etkinleştirildi.');
+  }catch(e){setNotice('Doğrulama başarısız. Güncel kodu kontrol et.');}finally{setMfaBusy(false);}
+ }
+ async function cancelMfa(){
+  if(!supabase||!setup||mfaBusy)return;
+  setMfaBusy(true);
+  try{const {error}=await supabase.auth.mfa.unenroll({factorId:setup.id});if(error)throw error;setSetup(null);setOtp('');setNotice('Kurulum iptal edildi.');}catch{setNotice('Kurulum iptal edilemedi. Tekrar dene.');}finally{setMfaBusy(false);}
+ }
+
  useEffect(()=>{
   let alive=true;
   async function load(){
@@ -119,7 +146,19 @@ export default function ProfilePage() {
  <div className="rounded-2xl border border-white/10 bg-[#1c1a27] p-5 mb-6 flex flex-col sm:flex-row sm:items-center gap-5">
  <div className="relative shrink-0 w-24 h-24 rounded-full bg-gradient-to-br from-purple-500 to-purple-900 flex items-center justify-center text-3xl font-black">{ownAvatarPath(avatar)?<img src={avatar} alt="Profil fotoğrafı" className="w-full h-full object-cover rounded-full"/>:username.charAt(0).toUpperCase()}<span className="absolute bottom-0 right-0 bg-purple-600 border-2 border-[#1c1a27] rounded-full p-2"><Camera size={15}/></span></div>
  <div className="min-w-0 flex-1"><h3 className="font-bold text-lg">Profil fotoğrafı</h3><p className="text-xs text-gray-400 mt-1">JPG, PNG veya WEBP · En fazla 2 MB</p><div className="flex flex-wrap gap-2 mt-4"><label className={'inline-flex items-center gap-2 rounded-xl bg-purple-600 px-4 py-3 text-sm font-bold '+(!avatarReady||avatarBusy?'opacity-50 cursor-not-allowed':'cursor-pointer hover:bg-purple-500')}><Camera size={17}/>{avatarBusy?'İşleniyor...':avatar?'Fotoğrafı değiştir':'Fotoğraf yükle'}<input type="file" accept="image/jpeg,image/png,image/webp" disabled={!avatarReady||avatarBusy} className="sr-only" onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void saveAvatar(file);}}/></label>{avatar&&<button type="button" disabled={avatarBusy||!avatarReady} onClick={()=>void saveAvatar(null)} className="inline-flex items-center gap-2 rounded-xl border border-red-500/30 px-4 py-3 text-sm text-red-400 hover:bg-red-500/10 disabled:opacity-50"><Trash2 size={16}/> Kaldır</button>}</div><p className="text-xs text-gray-500 mt-3">Profil fotoğrafın herkese açık görüntülenebilir.</p>{!avatarReady&&<p className="text-xs text-yellow-400 mt-2">Profil kaydı okunamadı. Sayfayı yenile.</p>}</div></div><div className="grid sm:grid-cols-2 gap-3">{[['Kullanıcı adı',username],['E-posta',email],['Üyelik tarihi',created?new Date(created).toLocaleDateString('tr-TR'):'Bilinmiyor'],['Hesap türü',admin?'Yönetici':'Üye']].map(([label,value])=><div key={label} className="bg-white/5 rounded-xl p-4"><p className="text-gray-400 text-xs mb-2">{label}</p><p className="font-bold break-all">{value}</p></div>)}</div>{uid&&<Link href={`/seller/${uid}`} className="inline-flex items-center gap-2 mt-5 text-purple-300"><Store size={18}/> Herkese açık satıcı profilim</Link>}</section>}
- {tab==='security'&&<><section className={panel}><h2 className="text-xl font-bold mb-5">Güvenlik merkezi</h2>{[{icon:Mail,label:'E-posta doğrulama',status:verified?'Doğrulandı':'Doğrulanmadı',ok:verified},{icon:ShieldCheck,label:'Authenticator (TOTP)',status:mfa===null?'Kontrol edilemedi':mfa?'Aktif':'Aktif değil',ok:mfa===true},{icon:Phone,label:'Telefon doğrulama',status:'Henüz kullanılamıyor',ok:false},{icon:CreditCard,label:'Kimlik doğrulama',status:'Henüz kullanılamıyor',ok:false}].map(x=><div key={x.label} className="flex flex-wrap items-center gap-3 p-4 bg-white/5 rounded-xl mb-3"><x.icon size={21} className="text-purple-400"/><span className="flex-1 text-sm font-semibold">{x.label}</span><span className={'text-xs '+(x.ok?'text-green-400':'text-gray-400')}>{x.status}</span></div>)}</section><section className={panel}><h2 className="flex items-center gap-2 text-xl font-bold"><Lock size={20}/> Şifre değiştir</h2><form className="mt-5 space-y-3" onSubmit={e=>{e.preventDefault();void changePassword();}}><label className="block text-sm">Yeni şifre<input type="password" autoComplete="new-password" required minLength={12} value={password} onChange={e=>setPassword(e.target.value)} className="block w-full mt-2 rounded-xl bg-[#09090f] border border-white/10 p-3"/></label><label className="block text-sm">Yeni şifre tekrar<input type="password" autoComplete="new-password" required minLength={12} value={repeat} onChange={e=>setRepeat(e.target.value)} className="block w-full mt-2 rounded-xl bg-[#09090f] border border-white/10 p-3"/></label><button disabled={busy} className="bg-purple-600 rounded-xl px-5 py-3 font-bold disabled:opacity-50">Şifreyi güncelle</button></form></section></>}
+ {tab==='security'&&<><section className={panel}><h2 className="text-xl font-bold mb-5">Güvenlik merkezi</h2>{[{icon:Mail,label:'E-posta doğrulama',status:verified?'Doğrulandı':'Doğrulanmadı',ok:verified},{icon:ShieldCheck,label:'Authenticator (TOTP)',status:mfa===null?'Kontrol edilemedi':mfa?'Aktif':'Aktif değil',ok:mfa===true},{icon:Phone,label:'Telefon doğrulama',status:'Henüz kullanılamıyor',ok:false},{icon:CreditCard,label:'Kimlik doğrulama',status:'Henüz kullanılamıyor',ok:false}].map(x=><div key={x.label} className="flex flex-wrap items-center gap-3 p-4 bg-white/5 rounded-xl mb-3"><x.icon size={21} className="text-purple-400"/><span className="flex-1 text-sm font-semibold">{x.label}</span><span className={'text-xs '+(x.ok?'text-green-400':'text-gray-400')}>{x.status}</span></div>)}
+ <div className="mt-5 rounded-2xl border border-purple-500/30 bg-purple-500/5 p-5">
+ <h3 className="font-bold text-lg">Google Authenticator</h3>
+ <p className="text-sm text-gray-400 mt-2">Hesabını tek kullanımlık güvenlik kodlarıyla koru.</p>
+ {mfa===true?<p className="mt-4 text-green-400 font-bold">İki faktörlü doğrulama etkin.</p>:mfa===null?<p className="mt-4 text-yellow-400">Durum okunamadı. Sayfayı yenile.</p>:!setup?<button type="button" disabled={mfaBusy} onClick={()=>void startMfa()} className="mt-4 bg-purple-600 rounded-xl px-5 py-3 font-bold disabled:opacity-50">{mfaBusy?'Hazırlanıyor...':'Authenticator kur'}</button>:<form className="mt-5 space-y-4" onSubmit={e=>{e.preventDefault();void verifyMfa();}}>
+ <p className="text-sm">1. Telefonunda Google Authenticator uygulamasını aç ve QR kodunu okut.</p>
+ <img src={setup.qr} alt="Authenticator kurulum QR kodu" className="w-48 h-48 bg-white rounded-xl p-2"/>
+ <details className="text-sm"><summary className="cursor-pointer text-purple-300">QR okutamıyorum</summary><p className="mt-2 break-all select-all">{setup.secret}</p></details>
+ <p className="text-xs text-yellow-400">QR kodunu ve kurulum anahtarını kimseyle paylaşma.</p>
+ <label className="block text-sm">2. Uygulamadaki 6 haneli kod<input value={otp} onChange={e=>setOtp(e.target.value.replace(/\D/g,'').slice(0,6))} inputMode="numeric" autoComplete="one-time-code" maxLength={6} required pattern="[0-9]{6}" className="block mt-2 w-full max-w-xs rounded-xl bg-[#09090f] border border-white/10 p-4 text-center text-xl tracking-widest"/></label>
+ <div className="flex flex-wrap gap-3"><button disabled={mfaBusy||otp.length!==6} className="bg-purple-600 rounded-xl px-5 py-3 font-bold disabled:opacity-50">Doğrula ve etkinleştir</button><button type="button" disabled={mfaBusy} onClick={()=>void cancelMfa()} className="border border-white/10 rounded-xl px-5 py-3">İptal</button></div>
+ </form>}
+ </div></section><section className={panel}><h2 className="flex items-center gap-2 text-xl font-bold"><Lock size={20}/> Şifre değiştir</h2><form className="mt-5 space-y-3" onSubmit={e=>{e.preventDefault();void changePassword();}}><label className="block text-sm">Yeni şifre<input type="password" autoComplete="new-password" required minLength={12} value={password} onChange={e=>setPassword(e.target.value)} className="block w-full mt-2 rounded-xl bg-[#09090f] border border-white/10 p-3"/></label><label className="block text-sm">Yeni şifre tekrar<input type="password" autoComplete="new-password" required minLength={12} value={repeat} onChange={e=>setRepeat(e.target.value)} className="block w-full mt-2 rounded-xl bg-[#09090f] border border-white/10 p-3"/></label><button disabled={busy} className="bg-purple-600 rounded-xl px-5 py-3 font-bold disabled:opacity-50">Şifreyi güncelle</button></form></section></>}
  {tab==='listings'&&<section className={panel}><div className="flex justify-between items-center gap-3 mb-5"><h2 className="text-xl font-bold">İlanlarım</h2><Link href="/sell" className="bg-purple-600 rounded-xl px-4 py-2 text-sm">+ Yeni ilan</Link></div><p className="text-xs text-gray-400 mb-4">Son 100 ilan</p>{listingError?<p>İlanlar yüklenemedi.</p>:listings.length===0?<p className="text-gray-400">Henüz ilanın yok.</p>:listings.map(x=><Link key={x.id} href={`/product/${x.id}`} className="flex flex-wrap items-center gap-3 border-b border-white/10 py-4"><div className="flex-1 min-w-[140px]"><p className="font-bold break-all">{x.title}</p><p className="text-gray-400 text-xs mt-1">Satılabilir stok: {Math.max(0,Number(x.stock)-Number(x.reserved_stock))}</p></div><span className="text-purple-300 text-sm">{Number(x.price).toLocaleString('tr-TR',{style:'currency',currency:'TRY'})}</span><span className={'text-xs '+(x.status==='approved'?'text-green-400':x.status==='rejected'?'text-red-400':'text-yellow-400')}>{({approved:'Onaylı',pending:'Onay bekliyor',rejected:'Reddedildi'} as Record<string,string>)[x.status]||x.status}</span><ChevronRight size={16}/></Link>)}</section>}
  </div></div></div><footer className="border-t border-white/10 text-center text-gray-500 text-xs py-7">© 2026 GameFrom. Tüm hakları saklıdır.</footer></main>;
 }
