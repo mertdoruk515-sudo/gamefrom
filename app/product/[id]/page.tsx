@@ -25,6 +25,7 @@ type Product = {
   game: string | null;
   price: number;
   stock: number | null;
+  reserved_stock: number | null;
   status: string;
   image_url: string | null;
   image_urls: string[] | null;
@@ -46,6 +47,10 @@ type Profile = {
 };
 
 const CART_KEY = 'gamefrom-cart';
+
+function availableStock(item: Product) {
+  return Math.max(0, Number(item.stock ?? 0) - Number(item.reserved_stock ?? 0));
+}
 
 export default function ProductDetailPage() {
   const params = useParams();
@@ -76,6 +81,26 @@ export default function ProductDetailPage() {
 
   useEffect(() => {
     loadPage();
+  }, [id]);
+
+  useEffect(() => {
+    let active = true;
+    async function refreshStock() {
+      if (!supabase) return;
+      const { data, error } = await supabase.from('products')
+        .select('id, stock, reserved_stock, status, price').eq('id', id).maybeSingle();
+      if (!active || error) return;
+      setProduct(previous => previous && String(previous.id) === id
+        ? data ? { ...previous, ...data } : null
+        : previous);
+    }
+    const timer = window.setInterval(() => { void refreshStock(); }, 10000);
+    window.addEventListener('focus', refreshStock);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refreshStock);
+    };
   }, [id]);
 
   async function loadPage() {
@@ -208,12 +233,26 @@ export default function ProductDetailPage() {
   }
 
   // SEPETE EKLE
-  function addToCart(item: Product) {
-    if (cartLoading) return;
+  async function addToCart(item: Product) {
+    if (cartLoading || !supabase) return;
 
     setCartLoading(true);
 
     try {
+      const { data: fresh, error } = await supabase
+        .from('products').select('*').eq('id', item.id).maybeSingle();
+      if (error) throw error;
+      if (!fresh) {
+        setProduct(null);
+        setMessage('İlan artık satışta değil.');
+        return;
+      }
+      item = fresh as Product;
+      setProduct(item);
+      if (item.status !== 'approved' || user?.id === item.seller_id || availableStock(item) < 1) {
+        setMessage('Bu ilan şu anda satın alınamaz.');
+        return;
+      }
       const saved = localStorage.getItem(CART_KEY);
       const cart = saved ? JSON.parse(saved) : [];
 
@@ -226,8 +265,13 @@ export default function ProductDetailPage() {
       );
 
       if (existing) {
-        existing.quantity =
-          Math.max(1, Number(existing.quantity) || 1) + 1;
+        const nextQuantity = Math.max(1, Number(existing.quantity) || 1) + 1;
+        if (nextQuantity > availableStock(item)) {
+          setMessage('Sepetindeki adet satılabilir stok sınırına ulaştı.');
+          return;
+        }
+        existing.quantity = nextQuantity;
+        existing.price = Number(item.price);
       } else {
         cart.push({
           id: String(item.id),
@@ -388,8 +432,10 @@ export default function ProductDetailPage() {
 
   const images = getImages(product);
   const currentImage = images[selectedImage];
-  const inStock = Number(product.stock) > 0;
+  const available = availableStock(product);
+  const inStock = available > 0;
   const isSeller = user?.id === product.seller_id;
+  const canBuy = inStock && product.status === 'approved' && !isSeller;
 
   return (
     <main className="min-h-screen bg-[#09090f] text-white">
@@ -562,23 +608,25 @@ export default function ProductDetailPage() {
             {/* STOK */}
             <div className="mb-7">
               <p className="text-gray-400 text-sm mb-2">Stok durumu</p>
-              <p className={`font-semibold ${inStock ? 'text-green-400' : 'text-red-400'}`}>
-                {inStock ? `${product.stock} adet mevcut` : 'Stokta yok'}
+              <p className={`font-semibold ${inStock && product.status === 'approved' ? 'text-green-400' : 'text-red-400'}`}>
+                {product.status !== 'approved' ? 'Satışa kapalı' : inStock ? `Stokta Var • ${available} adet` : Number(product.stock) > 0 ? 'Tüm stok rezerve edildi' : 'Stok Tükendi'}
               </p>
             </div>
 
             {/* SEPET */}
             <button
               onClick={() => addToCart(product)}
-              disabled={!inStock || cartLoading}
+              disabled={!canBuy || cartLoading}
               className="w-full bg-purple-600 hover:bg-purple-500 disabled:bg-gray-700 disabled:cursor-not-allowed rounded-2xl py-4 font-black text-lg transition flex items-center justify-center gap-3"
             >
               <ShoppingCart size={21} />
               {cartLoading
                 ? 'EKLENİYOR...'
-                : inStock
-                  ? 'SEPETE EKLE'
-                  : 'STOKTA YOK'}
+                : isSeller
+                  ? 'KENDİ İLANIN'
+                  : product.status !== 'approved'
+                    ? 'SATIŞA KAPALI'
+                    : inStock ? 'SEPETE EKLE' : 'STOKTA YOK'}
             </button>
 
             <button
