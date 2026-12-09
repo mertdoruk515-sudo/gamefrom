@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -6,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Search, ShoppingCart, UserRound, Gamepad2,
-  Coins, Gem, ArrowRight, SlidersHorizontal, X, MessageCircle
+  Coins, Gem, ArrowRight, SlidersHorizontal, X, MessageCircle, ChevronDown, LogOut, Headphones, Wallet, ShoppingBag, PlusCircle
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 
@@ -81,6 +80,11 @@ export default function HomePage() {
   const [sort, setSort] = useState('new');
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState(false);
+  const [userId, setUserId] = useState('');
+  const [unread, setUnread] = useState(0);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [logoutError, setLogoutError] = useState('');
+  const [loggingOut, setLoggingOut] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
 
   useEffect(() => {
@@ -90,14 +94,13 @@ export default function HomePage() {
         return;
       }
 
-      const [result, auth] = await Promise.all([
+      const [result] = await Promise.all([
         supabase
           .from('products')
           .select('*')
           .eq('status', 'approved')
           .order('id', { ascending: false })
-          .limit(100),
-        supabase.auth.getUser()
+          .limit(100)
       ]);
 
       if (!result.error) {
@@ -106,12 +109,86 @@ export default function HomePage() {
         console.error(result.error);
       }
 
-      setUser(!!auth.data.user);
+      
       setLoading(false);
     }
 
     load();
   }, []);
+
+  useEffect(() => {
+    const client = supabase;
+    if (!client) return;
+    const { data: { subscription } } = client.auth.onAuthStateChange((_event, session) => {
+      setUser(!!session?.user);
+      setUserId(session?.user.id || '');
+      if (!session) setAccountOpen(false);
+    });
+    return () => subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    const client = supabase;
+    setUnread(0);
+    if (!client || !userId) return;
+    let active = true;
+    let version = 0;
+    async function refresh() {
+      if (!client || !active) return;
+      const request = ++version;
+      const { count, error } = await client.from('messages')
+        .select('id', { count: 'exact', head: true })
+        .neq('sender_id', userId).is('read_at', null);
+      if (!active || request !== version) return;
+      if (!error) setUnread(count || 0);
+      else console.error('Mesaj sayacı:', error);
+    }
+    const channel = client.channel(`home-unread-${userId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, () => { void refresh(); })
+      .subscribe(status => { if (status === 'SUBSCRIBED') void refresh(); });
+    void refresh();
+    const timer = window.setInterval(() => { if (!document.hidden) void refresh(); }, 10000);
+    const visible = () => { if (!document.hidden) void refresh(); };
+    document.addEventListener('visibilitychange', visible);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', visible);
+      void client.removeChannel(channel);
+    };
+  }, [userId]);
+
+  async function logout() {
+    if (!supabase || loggingOut) return;
+    setLoggingOut(true);
+    setLogoutError('');
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+      setAccountOpen(false);
+      setMobileMenu(false);
+      router.refresh();
+    } catch {
+      setLogoutError('Çıkış yapılamadı. Tekrar dene.');
+    } finally { setLoggingOut(false); }
+  }
+
+  const unreadBadge = unread > 0 ? (
+    <span className="bg-red-600 text-white rounded-full min-w-[20px] h-5 px-1.5 inline-flex items-center justify-center text-[10px] font-bold" aria-label={`${unread} okunmamış mesaj`}>{unread > 99 ? '99+' : unread}</span>
+  ) : null;
+
+  const accountItems = (
+    <>
+      <Link href="/profile" className="accountItem"><UserRound size={17}/> Profilim</Link>
+      <Link href="/messages" className="accountItem"><MessageCircle size={17}/> Mesajlarım {unreadBadge}</Link>
+      <Link href="/sell" className="accountItem"><PlusCircle size={17}/> İlan Oluştur</Link>
+      <span className="accountItem opacity-50" aria-disabled="true"><Wallet size={17}/> Bakiyem <small className="ml-auto">Yakında</small></span>
+      <span className="accountItem opacity-50" aria-disabled="true"><ShoppingBag size={17}/> Siparişlerim <small className="ml-auto">Yakında</small></span>
+      <span className="accountItem opacity-50" aria-disabled="true"><Headphones size={17}/> Müşteri Desteği <small className="ml-auto">Yakında</small></span>
+      <button type="button" onClick={logout} disabled={loggingOut} className="accountItem text-red-400 border-t border-white/10 mt-2"><LogOut size={17}/> {loggingOut ? 'Çıkış yapılıyor...' : 'Çıkış Yap'}</button>
+      {logoutError && <p role="alert" className="text-red-400 text-xs p-2">{logoutError}</p>}
+    </>
+  );
 
   function search() {
     if (!query.trim()) {
@@ -156,7 +233,7 @@ export default function HomePage() {
     });
 
   return (
-    <main className="min-h-screen bg-[#09090f] text-white">
+    <main className="gamefrom-home min-h-screen bg-[#09090f] text-white">
 
       {/* ÜST BİLGİ */}
       <div className="bg-[#191326] border-b border-white/5">
@@ -205,13 +282,22 @@ export default function HomePage() {
             </Link>
 
             <Link href="/messages" className="headerBtn">
-              <MessageCircle size={16} /> Mesajlarım
+              <MessageCircle size={16} /> Mesajlarım {unreadBadge}
             </Link>
 
-            <Link href={user ? '/profile' : '/login'} className="headerBtn">
-              <UserRound size={16} />
-              {user ? 'Hesabım' : 'Giriş Yap'}
-            </Link>
+            {user ? (
+              <div className="relative" onMouseEnter={() => setAccountOpen(true)} onMouseLeave={() => setAccountOpen(false)} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setAccountOpen(false); }} onKeyDown={e => { if (e.key === 'Escape') setAccountOpen(false); }}>
+                <button type="button" className="headerBtn" aria-expanded={accountOpen} onClick={() => setAccountOpen(v => !v)}>
+                  <UserRound size={16}/> Hesabım <ChevronDown size={14}/>
+                </button>
+                {accountOpen && <div className="absolute right-0 top-full pt-2 w-[260px] z-[60]">
+                  <div className="bg-[#1b1824] border border-white/10 rounded-xl shadow-2xl p-2">
+                    <p className="px-3 py-3 text-purple-300 font-bold text-sm border-b border-white/10">Hesabım</p>
+                    {accountItems}
+                  </div>
+                </div>}
+              </div>
+            ) : <Link href="/login" className="headerBtn"><UserRound size={16}/> Giriş Yap</Link>}
 
             {!user && (
               <Link href="/register" className="headerBtn">
@@ -236,10 +322,9 @@ export default function HomePage() {
           <div className="md:hidden p-5 border-t border-white/10 flex flex-col gap-4">
             <Link href="/cart">Sepetim</Link>
             <Link href="/messages" className="flex items-center gap-2">
-              <MessageCircle size={17} /> Mesajlarım
+              <MessageCircle size={17} /> Mesajlarım {unreadBadge}
             </Link>
-            <Link href={user ? '/profile' : '/login'}>Hesabım</Link>
-            <Link href="/register">Kayıt Ol</Link>
+            {user ? <details className="rounded-xl bg-[#1b1824] p-3"><summary className="cursor-pointer font-bold">Hesabım</summary><div className="mt-2">{accountItems}</div></details> : <><Link href="/login">Giriş Yap</Link><Link href="/register">Kayıt Ol</Link></>}
             <Link href="/sell">İlan Ver</Link>
           </div>
         )}
@@ -606,8 +691,11 @@ export default function HomePage() {
         </div>
       </footer>
 
-      <style jsx>{`
-        .headerBtn {
+      <style jsx global>{`
+        .gamefrom-home .accountItem { display:flex; align-items:center; gap:10px; width:100%; padding:11px 12px; border-radius:8px; font-size:13px; text-align:left; }
+        .gamefrom-home .accountItem:not([aria-disabled="true"]):hover { background:#30243f; }
+
+        .gamefrom-home .headerBtn {
           display:flex;
           align-items:center;
           gap:8px;
@@ -619,7 +707,7 @@ export default function HomePage() {
           font-weight:700;
           white-space:nowrap;
         }
-        .filterInput {
+        .gamefrom-home .filterInput {
           width:100%;
           background:#201c2a;
           color:white;
@@ -629,7 +717,7 @@ export default function HomePage() {
           outline:none;
           font-size:13px;
         }
-        .filterInput:focus {
+        .gamefrom-home .filterInput:focus {
           border-color:#853cff;
         }
       `}</style>
