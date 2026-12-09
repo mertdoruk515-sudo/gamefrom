@@ -5,13 +5,15 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Search, ShoppingCart, UserRound, Gamepad2,
-  Coins, Gem, ArrowRight, SlidersHorizontal, X, MessageCircle, ChevronDown, LogOut, Headphones, Wallet, ShoppingBag, PlusCircle
+  Coins, Gem, ArrowRight, SlidersHorizontal, X, MessageCircle, ChevronDown, LogOut, Headphones, Wallet, ShoppingBag, PlusCircle, ShieldCheck
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 
 type Product = {
   id: string | number;
   title: string;
+  description?: string;
+  created_at?: string;
   game?: string;
   category?: string;
   price: number;
@@ -27,7 +29,7 @@ const games = [
     image: 'https://images.unsplash.com/photo-1542751371-adc38448a05e?w=1000&q=90'
   },
   {
-    name: 'PUBG',
+    name: 'PUBG Mobile',
     desc: 'UC ve oyun hesapları',
     image: 'https://cdn.akamai.steamstatic.com/steam/apps/578080/header.jpg'
   },
@@ -66,14 +68,32 @@ const games = [
 const categories = [
   { name: 'Oyun Parası', desc: 'UC, VP ve oyun içi para', icon: Coins },
   { name: 'Oyun Hesapları', desc: 'Hazır oyun hesapları', icon: Gamepad2 },
-  { name: 'Skin ve Item', desc: 'Özel kostümler ve itemler', icon: Gem },
+  { name: 'Skin & Item', desc: 'Özel kostümler ve itemler', icon: Gem },
 ];
+
+const weaponGroups = {
+  Tabancalar: ['Glock-18','USP-S','P2000','P250','Desert Eagle','Dual Berettas','Five-SeveN','Tec-9','CZ75-Auto','R8 Revolver'],
+  Tüfekler: ['AK-47','M4A4','M4A1-S','FAMAS','Galil AR','AUG','SG 553','AWP','SSG 08','SCAR-20','G3SG1'],
+  SMG: ['MAC-10','MP9','MP7','MP5-SD','UMP-45','P90','PP-Bizon'],
+  Ağır: ['Nova','XM1014','MAG-7','Sawed-Off','M249','Negev'],
+  Bıçaklar: ['Bayonet','Bowie Knife','Butterfly Knife','Classic Knife','Falchion Knife','Flip Knife','Gut Knife','Huntsman Knife','Karambit','Kukri Knife','M9 Bayonet','Navaja Knife','Nomad Knife','Paracord Knife','Shadow Daggers','Skeleton Knife','Stiletto Knife','Survival Knife','Talon Knife','Ursus Knife'],
+  Eldivenler: ['Sport Gloves','Driver Gloves','Hand Wraps','Moto Gloves','Specialist Gloves','Hydra Gloves','Bloodhound Gloves','Broken Fang Gloves'],
+  Diğer: ['Zeus x27','Sticker','Charm','Ajan','Kasa','Anahtar','Müzik Kiti','Graffiti','Pin','Name Tag']
+};
+const normalize = (v?: string) => (v || '').toLocaleLowerCase('tr-TR').trim();
+const categoryKey = (v?: string) => ['skin & item','skin ve item'].includes(normalize(v)) ? 'skin item' : normalize(v);
+const gameKey = (v?: string) => { const k = normalize(v); return ['cs2','counter-strike 2','counter strike 2'].includes(k) ? 'cs2' : ['pubg','pubg mobile'].includes(k) ? 'pubg' : k; };
 
 export default function HomePage() {
   const router = useRouter();
 
   const [products, setProducts] = useState<Product[]>([]);
   const [query, setQuery] = useState('');
+  const [selectedGame, setSelectedGame] = useState('');
+  const [weapon, setWeapon] = useState('');
+  const [skin, setSkin] = useState('');
+  const [wear, setWear] = useState('');
+  const [admin, setAdmin] = useState(false);
   const [category, setCategory] = useState('');
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
@@ -99,7 +119,7 @@ export default function HomePage() {
           .from('products')
           .select('*')
           .eq('status', 'approved')
-          .order('id', { ascending: false })
+          .order('created_at', { ascending: false })
           .limit(100)
       ]);
 
@@ -158,6 +178,19 @@ export default function HomePage() {
     };
   }, [userId]);
 
+  useEffect(() => {
+    setAdmin(false);
+    if (!supabase || !userId) return;
+    let active = true;
+    supabase.rpc('is_admin').then(({data,error}) => { if (active) setAdmin(!error && data === true); });
+    return () => { active = false; };
+  }, [userId]);
+
+  function resetFilters() {
+    setCategory(''); setSelectedGame(''); setWeapon(''); setSkin(''); setWear(''); setMinPrice(''); setMaxPrice(''); setSort('new');
+  }
+  function selectGame(value: string) { setSelectedGame(value); setWeapon(''); setSkin(''); setWear(''); }
+
   async function logout() {
     if (!supabase || loggingOut) return;
     setLoggingOut(true);
@@ -179,6 +212,7 @@ export default function HomePage() {
 
   const accountItems = (
     <>
+      {admin && <Link href="/admin" className="accountItem text-purple-300 font-bold"><ShieldCheck size={17}/> Yönetici Paneli</Link>}
       <Link href="/profile" className="accountItem"><UserRound size={17}/> Profilim</Link>
       <Link href="/messages" className="accountItem"><MessageCircle size={17}/> Mesajlarım {unreadBadge}</Link>
       <Link href="/sell" className="accountItem"><PlusCircle size={17}/> İlan Oluştur</Link>
@@ -199,15 +233,13 @@ export default function HomePage() {
   }
 
   function openCategory(value: string) {
-    router.push(
-      value
-        ? `/search?category=${encodeURIComponent(value)}`
-        : '/search'
-    );
+    resetFilters(); setCategory(value);
+    document.getElementById('ilanlar')?.scrollIntoView({behavior:'smooth'});
   }
 
   function openGame(name: string) {
-    router.push(`/search?q=${encodeURIComponent(name)}`);
+    resetFilters(); selectGame(name);
+    document.getElementById('ilanlar')?.scrollIntoView({behavior:'smooth'});
   }
 
   function imageOf(p: Product) {
@@ -223,7 +255,9 @@ export default function HomePage() {
   }
 
   const filtered = products
-    .filter(p => !category || p.category === category)
+    .filter(p => !category || categoryKey(p.category) === categoryKey(category))
+    .filter(p => !selectedGame || gameKey(p.game) === gameKey(selectedGame))
+    .filter(p => gameKey(selectedGame) !== 'cs2' || [weapon, skin, wear].every(value => !value || normalize(`${p.title} ${p.description || ''}`).includes(normalize(value))))
     .filter(p => !minPrice || p.price >= Number(minPrice))
     .filter(p => !maxPrice || p.price <= Number(maxPrice))
     .sort((a, b) => {
@@ -330,7 +364,7 @@ export default function HomePage() {
         )}
 
         <nav className="max-w-[1400px] mx-auto px-5 flex gap-8 h-12 items-center overflow-x-auto">
-          {['Tümü', 'Oyun Parası', 'Oyun Hesapları', 'Skin ve Item'].map(item => (
+          {['Tümü', 'Oyun Parası', 'Oyun Hesapları', 'Skin & Item'].map(item => (
             <button
               key={item}
               onClick={() => openCategory(item === 'Tümü' ? '' : item)}
@@ -497,18 +531,28 @@ export default function HomePage() {
             <div className="flex justify-between items-center mb-6">
               <h3 className="font-black">Filtreler</h3>
               <button
-                onClick={() => {
-                  setCategory('');
-                  setMinPrice('');
-                  setMaxPrice('');
-                  setSort('new');
-                }}
+                onClick={resetFilters}
                 className="text-purple-400 text-xs"
               >
                 Temizle
               </button>
             </div>
 
+            <h4 className="font-bold text-sm mb-3">Oyun</h4>
+            <select className="filterInput mb-5" value={selectedGame} onChange={e => selectGame(e.target.value)}>
+              <option value="">Tüm oyunlar</option>
+              {[...new Set([...games.map(g=>g.name),'Fortnite','Roblox','Free Fire','League of Legends','Diğer',...products.map(p=>p.game || '').filter(Boolean)])].map(g=><option key={g} value={g}>{g}</option>)}
+            </select>
+            {gameKey(selectedGame) === 'cs2' && <div className="space-y-3 mb-6 border-b border-white/10 pb-5">
+              <h4 className="font-bold text-purple-300">CS2 detaylı filtreler</h4>
+              <select aria-label="Silah veya eşya" className="filterInput" value={weapon} onChange={e=>{setWeapon(e.target.value);setSkin('');}}>
+                <option value="">Tüm silahlar ve eşyalar</option>
+                {Object.entries(weaponGroups).map(([group,items])=><optgroup key={group} label={group}>{items.map(item=><option key={item}>{item}</option>)}</optgroup>)}
+              </select>
+              <input className="filterInput" placeholder="Skin adı (Doppler, Fade...)" value={skin} onChange={e=>setSkin(e.target.value)} />
+              <select aria-label="Aşınma" className="filterInput" value={wear} onChange={e=>setWear(e.target.value)}><option value="">Tüm aşınma durumları</option>{['Factory New','Minimal Wear','Field-Tested','Well-Worn','Battle-Scarred'].map(w=><option key={w}>{w}</option>)}</select>
+              <p className="text-xs text-gray-400">İlan başlığı ve açıklamasındaki ürün bilgilerine göre arar.</p>
+            </div>}
             <h4 className="font-bold text-sm mb-4">Kategoriler</h4>
 
             <div className="space-y-4 mb-7">
@@ -565,12 +609,7 @@ export default function HomePage() {
                 <strong className="text-white">{filtered.length}</strong> ilan bulundu
               </span>
               <button
-                onClick={() => {
-                  setCategory('');
-                  setMinPrice('');
-                  setMaxPrice('');
-                  setSort('new');
-                }}
+                onClick={resetFilters}
                 className="text-purple-400 text-xs"
               >
                 Filtreleri sıfırla
@@ -589,12 +628,7 @@ export default function HomePage() {
                   Filtrelerini değiştirebilir veya yeni bir arama yapabilirsin.
                 </p>
                 <button
-                  onClick={() => {
-                    setCategory('');
-                    setMinPrice('');
-                    setMaxPrice('');
-                    setSort('new');
-                  }}
+                  onClick={resetFilters}
                   className="mt-6 bg-purple-600 rounded-xl px-6 py-3 font-bold"
                 >
                   Filtreleri temizle
