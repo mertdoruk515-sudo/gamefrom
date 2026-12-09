@@ -1,6 +1,7 @@
 
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
+import GlobalNotifications from './GlobalNotifications';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -28,7 +29,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="tr">
-      <body>{children}</body>
+      <body>
+        {children}
+        <GlobalNotifications />
+      </body>
     </html>
   );
 }
