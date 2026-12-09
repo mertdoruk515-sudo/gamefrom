@@ -3,6 +3,8 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { supabase } from '../../lib/supabase';
+import { useRef } from 'react';
 import { ShoppingCart, Trash2, Plus, Minus, ArrowLeft, ShieldCheck, ShoppingBag } from 'lucide-react';
 
 type CartItem = {
@@ -18,6 +20,38 @@ const CART_KEY = 'gamefrom-cart';
 export default function CartPage() {
   const [items, setItems] = useState<CartItem[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const lock = useRef(false);
+
+  async function createTestOrders() {
+    if (lock.current || !items.length || !supabase) return;
+    lock.current = true;
+    setBusy(true);
+    setMessage('');
+    let remaining = [...items];
+    let completed = 0;
+    try {
+      const { data, error } = await supabase.auth.getUser();
+      if (error || !data.user) throw new Error('Önce giriş yapmalısın.');
+      for (const item of items) {
+        if (!Number.isSafeInteger(Number(item.quantity)) || Number(item.quantity) < 1) throw new Error('Geçersiz ürün adedi.');
+        const { error: orderError } = await supabase.rpc('create_order', {
+          p_product_id: String(item.id), p_quantity: Number(item.quantity)
+        });
+        if (orderError) throw new Error(orderError.message);
+        completed++;
+        remaining = remaining.filter(i => i.id !== item.id);
+        saveCart(remaining);
+      }
+      setMessage(`${completed} ödenmemiş test siparişi oluşturuldu. Para çekilmedi.`);
+    } catch (e) {
+      setMessage(`${completed} sipariş oluşturuldu. ${e instanceof Error ? e.message : 'İşlem tamamlanamadı.'} Tekrar denemeden önce sipariş kayıtlarını kontrol et.`);
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+  }
 
   useEffect(() => {
     function loadCart() {
@@ -54,15 +88,15 @@ export default function CartPage() {
         ? { ...item, quantity: Math.max(1, Number(item.quantity) + amount) }
         : item
     );
-    saveCart(updated);
+    if (!lock.current) saveCart(updated);
   }
 
   function removeItem(id: string | number) {
-    saveCart(items.filter(item => item.id !== id));
+    if (!lock.current) saveCart(items.filter(item => item.id !== id));
   }
 
   function clearCart() {
-    saveCart([]);
+    if (!lock.current) saveCart([]);
   }
 
   const total = items.reduce(
@@ -139,6 +173,7 @@ export default function CartPage() {
           </p>
         </div>
 
+        {message && <p role="status" className="mb-6 rounded-xl border border-purple-500/30 p-4 text-purple-200">{message}</p>}
         {items.length === 0 ? (
 
           /* EMPTY CART */
@@ -183,6 +218,7 @@ export default function CartPage() {
                 </h2>
 
                 <button
+                  disabled={busy}
                   onClick={clearCart}
                   className="text-xs text-red-400 hover:text-red-300"
                 >
@@ -229,6 +265,7 @@ export default function CartPage() {
                       <div className="flex items-center bg-[#201d2c] border border-white/10 rounded-xl">
 
                         <button
+                          disabled={busy}
                           onClick={() => changeQuantity(item.id, -1)}
                           className="w-10 h-10 flex items-center justify-center hover:text-purple-400"
                           aria-label="Adedi azalt"
@@ -241,6 +278,7 @@ export default function CartPage() {
                         </span>
 
                         <button
+                          disabled={busy}
                           onClick={() => changeQuantity(item.id, 1)}
                           className="w-10 h-10 flex items-center justify-center hover:text-purple-400"
                           aria-label="Adedi artır"
@@ -264,6 +302,7 @@ export default function CartPage() {
                   </div>
 
                   <button
+                    disabled={busy}
                     onClick={() => removeItem(item.id)}
                     className="self-end sm:self-start w-10 h-10 rounded-xl bg-red-500/10 text-red-400 hover:bg-red-500/20 flex items-center justify-center"
                     aria-label="Ürünü sepetten kaldır"
@@ -320,14 +359,15 @@ export default function CartPage() {
 
               <button
                 type="button"
-                disabled
-                className="w-full bg-purple-600/50 text-white/60 py-4 rounded-xl font-bold cursor-not-allowed"
+                disabled={busy}
+                onClick={createTestOrders}
+                className="w-full bg-purple-600 hover:bg-purple-500 disabled:opacity-50 py-4 rounded-xl font-bold"
               >
-                Ödeme Sistemi Yakında
+                {busy ? 'Sipariş oluşturuluyor...' : 'Test Siparişi Oluştur'}
               </button>
 
               <p className="text-gray-500 text-xs text-center mt-3">
-                Ödeme altyapısı henüz etkinleştirilmedi.
+                Test modu: ödeme alınmaz, stok düşmez. Sepet tutarı tahminidir; güncel fiyat sunucuda hesaplanır.
               </p>
 
               <div className="mt-7 pt-6 border-t border-white/10 space-y-4">
