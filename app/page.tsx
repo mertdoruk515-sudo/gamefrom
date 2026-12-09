@@ -102,6 +102,7 @@ export default function HomePage() {
   const [user, setUser] = useState(false);
   const [userId, setUserId] = useState('');
   const [unread, setUnread] = useState(0);
+  const [pendingOrders, setPendingOrders] = useState(0);
   const [accountOpen, setAccountOpen] = useState(false);
   const [logoutError, setLogoutError] = useState('');
   const [loggingOut, setLoggingOut] = useState(false);
@@ -186,6 +187,27 @@ export default function HomePage() {
     return () => { active = false; };
   }, [userId]);
 
+  useEffect(() => {
+    const client = supabase;
+    setPendingOrders(0);
+    if (!client || !userId) return;
+    let active = true;
+    let version = 0;
+    async function refresh() {
+      if (!client || !active) return;
+      const request = ++version;
+      const { count, error } = await client.from('orders')
+        .select('id', { count: 'exact', head: true })
+        .eq('seller_id', userId).eq('status', 'pending');
+      if (active && request === version && !error) setPendingOrders(count || 0);
+    }
+    void refresh();
+    const timer = window.setInterval(() => { if (!document.hidden) void refresh(); }, 10000);
+    const visible = () => { if (!document.hidden) void refresh(); };
+    document.addEventListener('visibilitychange', visible);
+    return () => { active = false; window.clearInterval(timer); document.removeEventListener('visibilitychange', visible); };
+  }, [userId]);
+
   function resetFilters() {
     setCategory(''); setSelectedGame(''); setWeapon(''); setSkin(''); setWear(''); setMinPrice(''); setMaxPrice(''); setSort('new');
   }
@@ -210,14 +232,16 @@ export default function HomePage() {
     <span className="bg-red-600 text-white rounded-full min-w-[20px] h-5 px-1.5 inline-flex items-center justify-center text-[10px] font-bold" aria-label={`${unread} okunmamış mesaj`}>{unread > 99 ? '99+' : unread}</span>
   ) : null;
 
+  const orderBadge = pendingOrders > 0 ? <span className="ml-auto bg-red-600 text-white rounded-full min-w-[20px] h-5 px-1.5 inline-flex items-center justify-center text-[10px] font-bold" title="Bekleyen satış siparişleri" aria-label={`${pendingOrders} bekleyen satış siparişi`}>{pendingOrders > 99 ? '99+' : pendingOrders}</span> : null;
+
   const accountItems = (
     <>
       {admin && <Link href="/admin" className="accountItem text-purple-300 font-bold"><ShieldCheck size={17}/> Yönetici Paneli</Link>}
       <Link href="/profile" className="accountItem"><UserRound size={17}/> Profilim</Link>
       <Link href="/messages" className="accountItem"><MessageCircle size={17}/> Mesajlarım {unreadBadge}</Link>
       <Link href="/sell" className="accountItem"><PlusCircle size={17}/> İlan Oluştur</Link>
-      <span className="accountItem opacity-50" aria-disabled="true"><Wallet size={17}/> Bakiyem <small className="ml-auto">Yakında</small></span>
-      <span className="accountItem opacity-50" aria-disabled="true"><ShoppingBag size={17}/> Siparişlerim <small className="ml-auto">Yakında</small></span>
+      <Link href="/balance" className="accountItem"><Wallet size={17}/> Bakiyem <small className="ml-auto">₺0,00</small></Link>
+      <Link href="/orders" className="accountItem"><ShoppingBag size={17}/> Siparişlerim {orderBadge}</Link>
       <span className="accountItem opacity-50" aria-disabled="true"><Headphones size={17}/> Müşteri Desteği <small className="ml-auto">Yakında</small></span>
       <button type="button" onClick={logout} disabled={loggingOut} className="accountItem text-red-400 border-t border-white/10 mt-2"><LogOut size={17}/> {loggingOut ? 'Çıkış yapılıyor...' : 'Çıkış Yap'}</button>
       {logoutError && <p role="alert" className="text-red-400 text-xs p-2">{logoutError}</p>}
@@ -322,7 +346,7 @@ export default function HomePage() {
             {user ? (
               <div className="relative" onMouseEnter={() => setAccountOpen(true)} onMouseLeave={() => setAccountOpen(false)} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setAccountOpen(false); }} onKeyDown={e => { if (e.key === 'Escape') setAccountOpen(false); }}>
                 <button type="button" className="headerBtn" aria-expanded={accountOpen} onClick={() => setAccountOpen(v => !v)}>
-                  <UserRound size={16}/> Hesabım <ChevronDown size={14}/>
+                  <UserRound size={16}/> Hesabım {orderBadge} <ChevronDown size={14}/>
                 </button>
                 {accountOpen && <div className="absolute right-0 top-full pt-2 w-[260px] z-[60]">
                   <div className="bg-[#1b1824] border border-white/10 rounded-xl shadow-2xl p-2">
@@ -358,7 +382,7 @@ export default function HomePage() {
             <Link href="/messages" className="flex items-center gap-2">
               <MessageCircle size={17} /> Mesajlarım {unreadBadge}
             </Link>
-            {user ? <details className="rounded-xl bg-[#1b1824] p-3"><summary className="cursor-pointer font-bold">Hesabım</summary><div className="mt-2">{accountItems}</div></details> : <><Link href="/login">Giriş Yap</Link><Link href="/register">Kayıt Ol</Link></>}
+            {user ? <details className="rounded-xl bg-[#1b1824] p-3"><summary className="cursor-pointer font-bold">Hesabım {orderBadge}</summary><div className="mt-2">{accountItems}</div></details> : <><Link href="/login">Giriş Yap</Link><Link href="/register">Kayıt Ol</Link></>}
             <Link href="/sell">İlan Ver</Link>
           </div>
         )}
