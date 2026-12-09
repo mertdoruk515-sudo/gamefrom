@@ -254,7 +254,7 @@ export default function SellPage() {
       const finalDescription =
         `Ürün türü: ${detailType}\n\n${description.trim()}`;
 
-      const { data: product, error: insertError } = await supabase
+      const { error: insertError } = await supabase
         .from('products')
         .insert({
           seller_id: user.id,
@@ -266,14 +266,11 @@ export default function SellPage() {
           stock: Number(stock),
           image_urls: imageUrls,
           image_url: imageUrls[0] || null,
-          status: 'approved',
-        })
-        .select('id')
-        .single();
+        });
 
       if (insertError) throw insertError;
 
-      showMessage('İlanın başarıyla yayınlandı!', 'success');
+      showMessage('İlanın başarıyla gönderildi! Yönetici onayı bekliyor. Onaylandıktan sonra yayınlanacak.', 'success');
 
       setTitle('');
       setDescription('');
@@ -284,12 +281,7 @@ export default function SellPage() {
       setStock('1');
       setImages([]);
 
-      if (product?.id) {
-        setTimeout(() => {
-          router.push(`/product/${product.id}`);
-          router.refresh();
-        }, 1200);
-      }
+
     } catch (error) {
       console.error('İlan oluşturma hatası:', error);
 
@@ -317,8 +309,8 @@ export default function SellPage() {
 
         <section className="intro">
           <div className="eyebrow">GAMEFROM SATICI MERKEZİ</div>
-          <h1>Yeni ilanını <span>yayınla.</span></h1>
-          <p>Önce oyununu, sonra satacağın ürün türünü seç. Ürününü oyuncularla buluştur.</p>
+          <h1>Yeni ilanını <span>oluştur.</span></h1>
+          <p>Önce oyununu, sonra satacağın ürün türünü seç. İlanını incelemeye gönder; onaylandıktan sonra yayınlansın.</p>
         </section>
 
         <div className="contentGrid">
@@ -546,11 +538,11 @@ export default function SellPage() {
             )}
 
             <button className="submitButton" type="submit" disabled={loading}>
-              {loading ? 'İlanın gönderiliyor...' : 'İlanı Yayına Gönder →'}
+              {loading ? 'İlanın gönderiliyor...' : 'İlanı Onaya Gönder →'}
             </button>
 
             <p className="secureText">
-              İlanını göndermeden önce bilgilerini kontrol etmeyi unutma.
+              İlanın yönetici onayından sonra yayınlanacaktır.
             </p>
           </form>
 
