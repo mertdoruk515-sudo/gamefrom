@@ -1,266 +1,82 @@
-
 'use client';
-
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { supabase } from '../../lib/supabase';
+import { UserRound, ShieldCheck, ShoppingBag, Package, Wallet, MessageCircle, LayoutDashboard, LogOut, Plus, Store, Lock, Mail, Phone, CreditCard, ChevronRight, RefreshCw } from 'lucide-react';
 
-type Profile = {
-  username: string | null;
-  role: string | null;
-  created_at: string | null;
-};
-
+type Listing = { id: string; title: string; status: string; price: number; stock: number; reserved_stock: number };
 export default function ProfilePage() {
-  const router = useRouter();
-
-  const [email, setEmail] = useState('');
-  const [username, setUsername] = useState('');
-  const [role, setRole] = useState('Kullanıcı');
-  const [createdAt, setCreatedAt] = useState('');
-  const [mfaEnabled, setMfaEnabled] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [loggingOut, setLoggingOut] = useState(false);
-
-  useEffect(() => {
-    async function loadProfile() {
-      if (!supabase) {
-        router.replace('/login');
-        return;
-      }
-
-      const { data, error } = await supabase.auth.getUser();
-
-      if (error || !data.user) {
-        router.replace('/login');
-        return;
-      }
-
-      const user = data.user;
-
-      setEmail(user.email || '');
-      setUsername(
-        user.user_metadata?.username ||
-        user.email?.split('@')[0] ||
-        'Kullanıcı'
-      );
-
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('username, role, created_at')
-        .eq('id', user.id)
-        .maybeSingle();
-
-      if (profile) {
-        const p = profile as Profile;
-        setUsername(p.username || user.user_metadata?.username || user.email?.split('@')[0] || 'Kullanıcı');
-        setRole(p.role || 'Kullanıcı');
-        setCreatedAt(p.created_at || '');
-      }
-
-      const { data: factors } = await supabase.auth.mfa.listFactors();
-
-      setMfaEnabled(
-        !!factors?.totp?.some((factor) => factor.status === 'verified')
-      );
-
-      setLoading(false);
-    }
-
-    loadProfile();
-  }, [router]);
-
-  async function handleLogout() {
-    if (!supabase) return;
-
-    setLoggingOut(true);
-
-    const { error } = await supabase.auth.signOut();
-
-    if (error) {
-      alert('Çıkış yapılamadı: ' + error.message);
-      setLoggingOut(false);
-      return;
-    }
-
-    router.replace('/');
-    router.refresh();
+ const router = useRouter();
+ const [loading,setLoading]=useState(true);
+ const [email,setEmail]=useState('');
+ const [uid,setUid]=useState('');
+ const [username,setUsername]=useState('Kullanıcı');
+ const [created,setCreated]=useState('');
+ const [verified,setVerified]=useState(false);
+ const [mfa,setMfa]=useState<boolean|null>(null);
+ const [admin,setAdmin]=useState(false);
+ const [tab,setTab]=useState('overview');
+ const [listings,setListings]=useState<Listing[]>([]);
+ const [listingError,setListingError]=useState(false);
+ const [counts,setCounts]=useState<(number|null)[]>([null,null,null]);
+ const [notice,setNotice]=useState('');
+ const [password,setPassword]=useState('');
+ const [repeat,setRepeat]=useState('');
+ const [busy,setBusy]=useState(false);
+ useEffect(()=>{
+  let alive=true;
+  async function load(){
+   if(!supabase){router.replace('/login');return;}
+   try {
+    const {data,error}=await supabase.auth.getUser();
+    if(error||!data.user){router.replace('/login');return;}
+    if(!alive)return;
+    const u=data.user;
+    setUid(u.id);setEmail(u.email||'');setVerified(!!u.email_confirmed_at);setCreated(u.created_at);
+    setUsername(u.user_metadata?.username || u.email?.split('@')[0] || 'Kullanıcı');
+    const [profile,role,factors,items,buy,sell,active]=await Promise.all([
+     supabase.from('profiles').select('username,created_at').eq('id',u.id).maybeSingle(),
+     supabase.rpc('is_admin'),supabase.auth.mfa.listFactors(),
+     supabase.from('products').select('id,title,status,price,stock,reserved_stock').eq('seller_id',u.id).order('created_at',{ascending:false}).limit(100),
+     supabase.from('orders').select('id',{count:'exact',head:true}).eq('buyer_id',u.id).eq('status','completed').eq('is_test',true),
+     supabase.from('orders').select('id',{count:'exact',head:true}).eq('seller_id',u.id).eq('status','completed').eq('is_test',true),
+     supabase.from('products').select('id',{count:'exact',head:true}).eq('seller_id',u.id).eq('status','approved')
+    ]);
+    if(!alive)return;
+    if(profile.data?.username)setUsername(profile.data.username);
+    if(profile.data?.created_at)setCreated(profile.data.created_at);
+    setAdmin(!role.error && role.data===true);
+    setMfa(factors.error?null:!!factors.data?.totp?.some(f=>f.status==='verified'));
+    setListings((items.data||[]) as Listing[]);setListingError(!!items.error);
+    setCounts([buy.error?null:buy.count,sell.error?null:sell.count,active.error?null:active.count]);
+   }catch{if(alive)setNotice('Bazı hesap bilgileri yüklenemedi. Sayfayı yenileyebilirsin.');}
+   finally{if(alive)setLoading(false);}
   }
-
-  if (loading) {
-    return (
-      <main className="min-h-screen bg-[#09090f] text-white flex items-center justify-center">
-        Hesabın yükleniyor...
-      </main>
-    );
-  }
-
-  return (
-    <main className="min-h-screen bg-[#09090f] text-white">
-
-      <header className="border-b border-white/10 bg-[#11111b]">
-        <div className="max-w-7xl mx-auto px-5 h-20 flex items-center justify-between">
-          <Link href="/">
-            <img
-              src="/gamefrom-logo.png"
-              alt="GameFrom"
-              className="w-[155px] h-auto"
-            />
-          </Link>
-
-          <div className="flex gap-3">
-            <Link href="/" className="px-4 py-3 rounded-xl bg-white/5 hover:bg-white/10 text-sm">
-              Ana Sayfa
-            </Link>
-            <Link href="/sell" className="px-4 py-3 rounded-xl bg-purple-600 hover:bg-purple-500 text-sm font-bold">
-              + İlan Ver
-            </Link>
-          </div>
-        </div>
-      </header>
-
-      <div className="max-w-7xl mx-auto px-5 py-10">
-
-        <div className="mb-9">
-          <p className="text-purple-400 text-xs font-bold tracking-[3px]">
-            GAMEFROM HESABI
-          </p>
-          <h1 className="text-3xl md:text-4xl font-black mt-3">
-            Hesabım
-          </h1>
-          <p className="text-gray-400 mt-2">
-            Hesap bilgilerini ve güvenlik durumunu yönet.
-          </p>
-        </div>
-
-        <div className="grid lg:grid-cols-[280px_1fr] gap-6">
-
-          <aside className="bg-[#14131e] border border-white/10 rounded-2xl p-6 h-fit">
-
-            <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-purple-500 to-purple-900 flex items-center justify-center text-3xl font-black mx-auto">
-              {username.charAt(0).toUpperCase()}
-            </div>
-
-            <h2 className="text-center text-xl font-bold mt-5">
-              {username}
-            </h2>
-
-            <p className="text-center text-gray-500 text-sm mt-2 break-all">
-              {email}
-            </p>
-
-            <div className="mt-6 border-t border-white/10 pt-5 space-y-3">
-              <div className="flex justify-between text-sm">
-                <span className="text-gray-400">Hesap türü</span>
-                <span className="text-purple-300 font-bold">{role}</span>
-              </div>
-
-              <div className="flex justify-between text-sm">
-                <span className="text-gray-400">Durum</span>
-                <span className="text-green-400 font-bold">Aktif</span>
-              </div>
-            </div>
-
-            <button
-              onClick={handleLogout}
-              disabled={loggingOut}
-              className="w-full mt-7 rounded-xl border border-red-500/30 text-red-400 hover:bg-red-500/10 py-3 font-bold text-sm disabled:opacity-50"
-            >
-              {loggingOut ? 'Çıkış yapılıyor...' : '↪ Çıkış Yap'}
-            </button>
-          </aside>
-
-          <div className="space-y-6">
-
-            <section className="bg-[#14131e] border border-white/10 rounded-2xl p-6">
-              <h2 className="text-xl font-bold">Hesap Bilgileri</h2>
-              <p className="text-gray-500 text-sm mt-2">
-                GameFrom hesabına ait bilgiler.
-              </p>
-
-              <div className="grid md:grid-cols-2 gap-4 mt-7">
-
-                <div className="bg-[#1c1a27] rounded-xl p-5">
-                  <p className="text-gray-500 text-xs mb-3">KULLANICI ADI</p>
-                  <p className="font-bold">{username}</p>
-                </div>
-
-                <div className="bg-[#1c1a27] rounded-xl p-5">
-                  <p className="text-gray-500 text-xs mb-3">E-POSTA</p>
-                  <p className="font-bold break-all">{email}</p>
-                </div>
-
-                <div className="bg-[#1c1a27] rounded-xl p-5">
-                  <p className="text-gray-500 text-xs mb-3">HESAP TÜRÜ</p>
-                  <p className="font-bold">{role}</p>
-                </div>
-
-                <div className="bg-[#1c1a27] rounded-xl p-5">
-                  <p className="text-gray-500 text-xs mb-3">KAYIT TARİHİ</p>
-                  <p className="font-bold">
-                    {createdAt
-                      ? new Date(createdAt).toLocaleDateString('tr-TR')
-                      : 'Bilgi bulunamadı'}
-                  </p>
-                </div>
-
-              </div>
-            </section>
-
-            <section className="bg-[#14131e] border border-white/10 rounded-2xl p-6">
-              <h2 className="text-xl font-bold">Güvenlik Merkezi</h2>
-
-              <p className="text-gray-500 text-sm mt-2">
-                Hesabının güvenlik durumunu kontrol et.
-              </p>
-
-              <div className="mt-6 flex items-center justify-between gap-4 bg-[#1c1a27] rounded-xl p-5">
-                <div>
-                  <h3 className="font-bold">İki Faktörlü Doğrulama</h3>
-                  <p className="text-gray-500 text-xs mt-2">
-                    Google Authenticator ile ek hesap koruması.
-                  </p>
-                </div>
-
-                <span className={`shrink-0 text-xs font-bold px-3 py-2 rounded-lg ${
-                  mfaEnabled
-                    ? 'bg-green-500/10 text-green-400'
-                    : 'bg-yellow-500/10 text-yellow-400'
-                }`}>
-                  {mfaEnabled ? 'Aktif' : 'Aktif değil'}
-                </span>
-              </div>
-
-              <div className="mt-4 bg-[#1c1a27] rounded-xl p-5">
-                <h3 className="font-bold">Hesap güvenliği</h3>
-                <p className="text-gray-500 text-xs mt-2">
-                  Şifreni ve giriş bilgilerini kimseyle paylaşma.
-                </p>
-              </div>
-            </section>
-
-            <section className="bg-gradient-to-r from-[#291344] to-[#171124] border border-purple-500/20 rounded-2xl p-6">
-              <h2 className="text-xl font-black">GameFrom'da satış yap!</h2>
-              <p className="text-gray-300 text-sm mt-2">
-                Oyun hesaplarını, oyun paralarını ve dijital ürünlerini satışa çıkar.
-              </p>
-
-              <Link
-                href="/sell"
-                className="inline-flex mt-5 bg-purple-600 hover:bg-purple-500 rounded-xl px-6 py-3 font-bold text-sm"
-              >
-                İlan Oluştur →
-              </Link>
-            </section>
-
-          </div>
-        </div>
-      </div>
-
-      <footer className="border-t border-white/10 py-7 text-center text-xs text-gray-600">
-        © 2026 GameFrom. Tüm hakları saklıdır.
-      </footer>
-    </main>
-  );
+  void load();return()=>{alive=false;};
+ },[router]);
+ async function logout(){if(!supabase||busy)return;setBusy(true);try{const {error}=await supabase.auth.signOut();if(error)throw error;router.replace('/');router.refresh();}catch{setNotice('Çıkış yapılamadı. Tekrar dene.');}finally{setBusy(false);}}
+ async function changePassword(){
+  if(!supabase||busy)return;
+  if(password.length<12||password!==repeat){setNotice('Şifre en az 12 karakter olmalı ve iki alan eşleşmeli.');return;}
+  setBusy(true);setNotice('');
+  try{const {error}=await supabase.auth.updateUser({password});if(error){setNotice('Şifre değiştirilemedi: '+error.message);return;}setPassword('');setRepeat('');setNotice('Şifren güncellendi.');}catch{setNotice('İşlem başarısız. Tekrar dene.');}finally{setBusy(false);}
+ }
+ const panel='rounded-2xl border border-white/10 bg-[#14131e] p-5 md:p-7';
+ const links=[{label:'Alışverişlerim ve satışlarım',href:'/orders',icon:ShoppingBag},{label:'Bakiyem',href:'/balance',icon:Wallet},{label:'Mesajlarım',href:'/messages',icon:MessageCircle},{label:'Yeni ilan oluştur',href:'/sell',icon:Plus}];
+ if(loading)return <main className="min-h-screen bg-[#09090f] text-white flex items-center justify-center gap-3"><RefreshCw className="animate-spin"/> Hesabın yükleniyor...</main>;
+ return <main className="min-h-screen bg-[#09090f] text-white">
+ <header className="border-b border-white/10 bg-[#11111b]"><div className="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between gap-3"><Link href="/"><img src="/gamefrom-logo.png" alt="GameFrom" className="w-[130px] h-[45px] object-contain"/></Link><div className="flex gap-2"><Link href="/" className="rounded-xl bg-white/5 px-3 py-3 text-sm">Ana sayfa</Link><Link href="/sell" className="rounded-xl bg-purple-600 px-3 py-3 text-sm font-bold">+ İlan ver</Link></div></div></header>
+ <div className="max-w-7xl mx-auto px-4 py-8"><p className="text-purple-400 text-xs font-bold tracking-widest">GAMEFROM / HESABIM</p><h1 className="text-3xl font-black mt-2 mb-2">Hesap yönetimi</h1><p className="text-gray-400 mb-7">Alışverişlerini, ilanlarını ve hesap güvenliğini yönet.</p>
+ <div className="grid lg:grid-cols-[270px_1fr] gap-6"><aside className={panel+' h-fit'}><div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-purple-500 to-purple-900 flex items-center justify-center text-3xl font-black">{username.charAt(0).toUpperCase()}</div><h2 className="font-bold text-xl mt-4 break-all">{username}</h2><p className="text-gray-400 text-xs break-all mt-1">{email}</p><p className="text-purple-300 text-xs mt-3">{admin?'Yönetici':'GameFrom üyesi'}</p><nav className="mt-6 space-y-1">
+ {([{id:'overview',label:'Genel bakış',icon:LayoutDashboard},{id:'account',label:'Hesap bilgilerim',icon:UserRound},{id:'security',label:'Güvenlik merkezi',icon:ShieldCheck},{id:'listings',label:'İlanlarım',icon:Package}]).map(x=><button key={x.id} onClick={()=>{setTab(x.id);setNotice('');}} className={'w-full flex items-center gap-3 text-left rounded-xl px-3 py-3 text-sm '+(tab===x.id?'bg-purple-600/20 text-purple-300':'text-gray-300 hover:bg-white/5')}><x.icon size={18}/>{x.label}</button>)}
+ {links.map(x=><Link key={x.href} href={x.href} className="flex items-center gap-3 px-3 py-3 text-sm text-gray-300 hover:bg-white/5 rounded-xl"><x.icon size={18}/>{x.label}</Link>)}
+ {admin&&<Link href="/admin" className="flex items-center gap-3 px-3 py-3 text-sm text-purple-300"><ShieldCheck size={18}/> Yönetici paneli</Link>}
+ <button disabled={busy} onClick={logout} className="flex items-center gap-3 text-red-400 px-3 py-3 w-full text-sm"><LogOut size={18}/> Çıkış yap</button></nav></aside>
+ <div className="min-w-0 space-y-5">{notice&&<p role="status" className="rounded-xl bg-purple-500/10 border border-purple-500/30 p-4 text-sm">{notice}</p>}
+ {tab==='overview'&&<><section className="rounded-2xl bg-gradient-to-r from-[#321950] to-[#171124] border border-purple-500/20 p-7"><p className="text-purple-300 text-sm">HESAP ÖZETİ</p><h2 className="text-2xl font-black mt-2">Hoş geldin, {username}!</h2><p className="text-gray-300 text-sm mt-2">GameFrom hesabın tek bir panelde.</p></section><div className="grid sm:grid-cols-3 gap-3">{['Tamamlanan test alışverişi','Tamamlanan test satışı','Onaylı ilan'].map((label,i)=><div key={label} className={panel}><p className="text-gray-400 text-xs">{label}</p><p className="text-3xl font-black mt-3">{counts[i]??'—'}</p></div>)}</div><section className={panel}><h2 className="text-xl font-bold mb-4">Hızlı işlemler</h2><div className="grid sm:grid-cols-2 gap-3">{links.map(x=><Link key={x.href} href={x.href} className="flex items-center gap-3 rounded-xl bg-white/5 hover:bg-purple-500/10 p-4 text-sm"><x.icon className="text-purple-400" size={21}/><span className="flex-1">{x.label}</span><ChevronRight size={16}/></Link>)}</div></section></>}
+ {tab==='account'&&<section className={panel}><h2 className="text-xl font-bold mb-5">Hesap bilgilerim</h2><div className="grid sm:grid-cols-2 gap-3">{[['Kullanıcı adı',username],['E-posta',email],['Üyelik tarihi',created?new Date(created).toLocaleDateString('tr-TR'):'Bilinmiyor'],['Hesap türü',admin?'Yönetici':'Üye']].map(([label,value])=><div key={label} className="bg-white/5 rounded-xl p-4"><p className="text-gray-400 text-xs mb-2">{label}</p><p className="font-bold break-all">{value}</p></div>)}</div>{uid&&<Link href={`/seller/${uid}`} className="inline-flex items-center gap-2 mt-5 text-purple-300"><Store size={18}/> Herkese açık satıcı profilim</Link>}</section>}
+ {tab==='security'&&<><section className={panel}><h2 className="text-xl font-bold mb-5">Güvenlik merkezi</h2>{[{icon:Mail,label:'E-posta doğrulama',status:verified?'Doğrulandı':'Doğrulanmadı',ok:verified},{icon:ShieldCheck,label:'Authenticator (TOTP)',status:mfa===null?'Kontrol edilemedi':mfa?'Aktif':'Aktif değil',ok:mfa===true},{icon:Phone,label:'Telefon doğrulama',status:'Henüz kullanılamıyor',ok:false},{icon:CreditCard,label:'Kimlik doğrulama',status:'Henüz kullanılamıyor',ok:false}].map(x=><div key={x.label} className="flex flex-wrap items-center gap-3 p-4 bg-white/5 rounded-xl mb-3"><x.icon size={21} className="text-purple-400"/><span className="flex-1 text-sm font-semibold">{x.label}</span><span className={'text-xs '+(x.ok?'text-green-400':'text-gray-400')}>{x.status}</span></div>)}</section><section className={panel}><h2 className="flex items-center gap-2 text-xl font-bold"><Lock size={20}/> Şifre değiştir</h2><form className="mt-5 space-y-3" onSubmit={e=>{e.preventDefault();void changePassword();}}><label className="block text-sm">Yeni şifre<input type="password" autoComplete="new-password" required minLength={12} value={password} onChange={e=>setPassword(e.target.value)} className="block w-full mt-2 rounded-xl bg-[#09090f] border border-white/10 p-3"/></label><label className="block text-sm">Yeni şifre tekrar<input type="password" autoComplete="new-password" required minLength={12} value={repeat} onChange={e=>setRepeat(e.target.value)} className="block w-full mt-2 rounded-xl bg-[#09090f] border border-white/10 p-3"/></label><button disabled={busy} className="bg-purple-600 rounded-xl px-5 py-3 font-bold disabled:opacity-50">Şifreyi güncelle</button></form></section></>}
+ {tab==='listings'&&<section className={panel}><div className="flex justify-between items-center gap-3 mb-5"><h2 className="text-xl font-bold">İlanlarım</h2><Link href="/sell" className="bg-purple-600 rounded-xl px-4 py-2 text-sm">+ Yeni ilan</Link></div><p className="text-xs text-gray-400 mb-4">Son 100 ilan</p>{listingError?<p>İlanlar yüklenemedi.</p>:listings.length===0?<p className="text-gray-400">Henüz ilanın yok.</p>:listings.map(x=><Link key={x.id} href={`/product/${x.id}`} className="flex flex-wrap items-center gap-3 border-b border-white/10 py-4"><div className="flex-1 min-w-[140px]"><p className="font-bold break-all">{x.title}</p><p className="text-gray-400 text-xs mt-1">Satılabilir stok: {Math.max(0,Number(x.stock)-Number(x.reserved_stock))}</p></div><span className="text-purple-300 text-sm">{Number(x.price).toLocaleString('tr-TR',{style:'currency',currency:'TRY'})}</span><span className={'text-xs '+(x.status==='approved'?'text-green-400':x.status==='rejected'?'text-red-400':'text-yellow-400')}>{({approved:'Onaylı',pending:'Onay bekliyor',rejected:'Reddedildi'} as Record<string,string>)[x.status]||x.status}</span><ChevronRight size={16}/></Link>)}</section>}
+ </div></div></div><footer className="border-t border-white/10 text-center text-gray-500 text-xs py-7">© 2026 GameFrom. Tüm hakları saklıdır.</footer></main>;
 }
