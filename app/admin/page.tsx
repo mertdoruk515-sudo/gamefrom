@@ -123,19 +123,9 @@ export default function AdminPage() {
           return;
         }
 
-        const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-        if (sessionError) {
-          setAccessError('GF-02: Oturum hatası: ' + sessionError.message);
-          return;
-        }
-        if (!sessionData.session) {
-          setAccessError('GF-03: Bu tarayıcı sekmesinde oturum bulunamadı. Aynı site adresinde giriş yap.');
-          return;
-        }
-
         const { data: authData, error: authError } = await supabase.auth.getUser();
         if (authError || !authData.user) {
-          setAccessError('GF-04: Kullanıcı doğrulanamadı. ' + (authError?.message || 'Kullanıcı bulunamadı.'));
+          setAccessError('GF-04: Kullanıcı doğrulanamadı. ' + (authError?.name || '') + ' - ' + (authError?.message || 'Kullanıcı bulunamadı.'));
           return;
         }
 
