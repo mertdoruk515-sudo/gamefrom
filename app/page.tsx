@@ -242,7 +242,7 @@ export default function HomePage() {
       <Link href="/sell" className="accountItem"><PlusCircle size={17}/> İlan Oluştur</Link>
       <Link href="/balance" className="accountItem"><Wallet size={17}/> Bakiyem <small className="ml-auto">₺0,00</small></Link>
       <Link href="/orders" className="accountItem"><ShoppingBag size={17}/> Siparişlerim {orderBadge}</Link>
-      <span className="accountItem opacity-50" aria-disabled="true"><Headphones size={17}/> Müşteri Desteği <small className="ml-auto">Yakında</small></span>
+      <Link href="/support" className="accountItem"><Headphones size={17}/> Müşteri Desteği</Link>
       <button type="button" onClick={logout} disabled={loggingOut} className="accountItem text-red-400 border-t border-white/10 mt-2"><LogOut size={17}/> {loggingOut ? 'Çıkış yapılıyor...' : 'Çıkış Yap'}</button>
       {logoutError && <p role="alert" className="text-red-400 text-xs p-2">{logoutError}</p>}
     </>
