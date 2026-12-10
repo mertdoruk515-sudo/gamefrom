@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { supabase } from '../../lib/supabase';
 import {
   LayoutDashboard,
@@ -75,6 +76,8 @@ const date = (value: string) =>
   value ? new Date(value).toLocaleDateString('tr-TR') : '-';
 
 export default function AdminPage() {
+  const router = useRouter();
+  const [supportCount, setSupportCount] = useState<number | null>(null);
   const [authorized, setAuthorized] = useState(false);
   const [accessError, setAccessError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -166,6 +169,28 @@ export default function AdminPage() {
     checkAdmin();
   }, []);
 
+  useEffect(() => {
+    const client = supabase;
+    if (!authorized || !client) return;
+    let active = true;
+    let busy = false;
+    async function refreshSupport() {
+      if (!client || !active || busy) return;
+      busy = true;
+      try {
+        const { count, error } = await client.from('support_tickets').select('id', { count: 'exact', head: true }).eq('status', 'open');
+        if (active) setSupportCount(error ? null : count);
+      } catch {
+        if (active) setSupportCount(null);
+      } finally { busy = false; }
+    }
+    void refreshSupport();
+    const timer = window.setInterval(() => { if (!document.hidden) void refreshSupport(); }, 10000);
+    const visible = () => { if (!document.hidden) void refreshSupport(); };
+    document.addEventListener('visibilitychange', visible);
+    return () => { active = false; window.clearInterval(timer); document.removeEventListener('visibilitychange', visible); };
+  }, [authorized]);
+
   async function changeStatus(id: string, status: string) {
     if (!supabase || updating) return;
 
@@ -239,6 +264,11 @@ export default function AdminPage() {
   }
 
   function changePage(id: string) {
+    if (id === 'support') {
+      setMobileMenu(false);
+      router.push('/admin/support');
+      return;
+    }
     setActive(id);
     setSearch('');
     setFilter('all');
@@ -369,6 +399,7 @@ export default function AdminPage() {
                 <Icon size={19} />
                 <span>{item.name}</span>
 
+                {item.id === 'support' && supportCount !== null && supportCount > 0 && <b className="notification" style={{ background: '#dc2626' }} title="Cevap bekleyen destek talepleri" aria-label={`${supportCount} cevap bekleyen destek talebi`}>{supportCount > 99 ? '99+' : supportCount}</b>}
                 {item.id === 'orders' && awaitingPayment.length > 0 && <b className="notification">{awaitingPayment.length}</b>}
                 {item.id === 'products' && pending.length > 0 && (
                   <b className="notification">
