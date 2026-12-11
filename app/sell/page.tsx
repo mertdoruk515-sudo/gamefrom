@@ -143,6 +143,16 @@ export default function SellPage() {
       maximumFractionDigits: 2,
     });
 
+  const finalDescription =
+    `Ürün türü: ${detailType}\n\n${isCS2 ? [
+      `Model: ${model}`, `Skin / eşya: ${skin.trim()}`,
+      wear && `Aşınma: ${wear}`, floatValue !== '' && `Float: ${floatValue}`,
+      variant && `Özellik: ${variant}`
+    ].filter(Boolean).join('\n') + '\n\n' : ''}${description.trim()}`;
+
+  const descriptionLength = Array.from(description.trim()).length;
+  const descriptionLimit = 5000 - Array.from(finalDescription).length + descriptionLength;
+
   const availableDetails = DETAILS[game]?.[category] || ['Diğer'];
 
   useEffect(() => {
@@ -210,8 +220,15 @@ export default function SellPage() {
       return;
     }
 
-    if (!title.trim() || !description.trim()) {
-      showMessage('Başlık ve açıklama alanlarını doldur.');
+    if (loading) return;
+
+    if (Array.from(title.trim()).length < 3 || Array.from(title.trim()).length > 150) {
+      showMessage('İlan başlığı 3 ile 150 karakter arasında olmalıdır.');
+      return;
+    }
+
+    if (descriptionLength < 10 || descriptionLength > descriptionLimit) {
+      showMessage(`Ürün açıklaman ${10} ile ${descriptionLimit} karakter arasında olmalıdır. Ürün türü bu sayıya dahil değildir.`);
       return;
     }
 
@@ -220,13 +237,13 @@ export default function SellPage() {
       return;
     }
 
-    if (!Number.isFinite(numericPrice) || numericPrice <= 0) {
-      showMessage('Geçerli bir satış fiyatı gir.');
+    if (!Number.isFinite(numericPrice) || numericPrice < 0.01 || numericPrice > 1000000 || !/^\d+(?:\.\d{1,2})?$/.test(price)) {
+      showMessage('Fiyat 0,01 ile 1.000.000 TL arasında ve en fazla iki ondalık basamaklı olmalıdır.');
       return;
     }
 
-    if (!Number.isInteger(Number(stock)) || Number(stock) < 0) {
-      showMessage('Stok sıfır veya daha büyük tam sayı olmalı.');
+    if (!stock.trim() || !Number.isInteger(Number(stock)) || Number(stock) < 0 || Number(stock) > 100000) {
+      showMessage('Stok 0 ile 100.000 arasında tam sayı olmalıdır.');
       return;
     }
 
@@ -276,13 +293,6 @@ export default function SellPage() {
         imageUrls.push(data.publicUrl);
       }
 
-      const finalDescription =
-        `Ürün türü: ${detailType}\n\n${isCS2 ? [
-          `Model: ${model}`, `Skin / eşya: ${skin.trim()}`,
-          wear && `Aşınma: ${wear}`, floatValue !== '' && `Float: ${floatValue}`,
-          variant && `Özellik: ${variant}`
-        ].filter(Boolean).join('\n') + '\n\n' : ''}${description.trim()}`;
-
       const { error: insertError } = await supabase
         .from('products')
         .insert({
@@ -317,7 +327,7 @@ export default function SellPage() {
 
       showMessage(
         'İlan oluşturulamadı: ' +
-        (error instanceof Error ? error.message : 'Bilinmeyen hata.')
+        (error && typeof error === 'object' && 'message' in error ? String(error.message) : 'Bilinmeyen hata.')
       );
     } finally {
       setLoading(false);
@@ -459,7 +469,7 @@ export default function SellPage() {
                 value={title}
                 onChange={e => setTitle(e.target.value)}
                 placeholder={`Örn: ${detailType} - Hızlı Teslimat`}
-                maxLength={100}
+                maxLength={150}
                 required
               />
               <small>Alıcıların dikkatini çekecek açık bir başlık kullan.</small>
@@ -472,10 +482,10 @@ export default function SellPage() {
                 onChange={e => setDescription(e.target.value)}
                 placeholder="Ürünün özelliklerini, teslimat bilgilerini ve alıcının bilmesi gereken detayları yaz..."
                 rows={6}
-                maxLength={3000}
+                maxLength={Math.max(0, descriptionLimit)}
                 required
               />
-              <small>{description.length}/3000 karakter</small>
+              <small style={{color: descriptionLength < 10 ? '#ffb3c1' : '#a5e5b9'}}>{descriptionLength}/{descriptionLimit} karakter · En az 10 karakter (ürün bilgileri hariç)</small>
             </div>
 
             <div className="divider" />
@@ -495,6 +505,7 @@ export default function SellPage() {
                 <input
                   type="number"
                   min="0.01"
+                   max="1000000"
                   step="0.01"
                   value={price}
                   onChange={e => setPrice(e.target.value)}
