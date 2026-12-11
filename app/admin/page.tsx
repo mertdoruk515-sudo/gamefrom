@@ -192,7 +192,9 @@ export default function AdminPage() {
   }, [authorized]);
 
   async function changeStatus(id: string, status: string) {
-    if (!supabase || updating) return;
+    if (!supabase || !authorized || updating) return;
+    const product = products.find(p => p.id === id);
+    if (!product || !['approved', 'rejected'].includes(status) || ['archived', 'paused'].includes(product.status)) return;
 
     if (status === 'rejected') {
       const confirmed = window.confirm(
@@ -211,6 +213,7 @@ export default function AdminPage() {
         .from('products')
         .update({ status })
         .eq('id', id)
+        .eq('status', product.status)
         .select('id, status')
         .single();
 
@@ -309,6 +312,10 @@ export default function AdminPage() {
         ? 'Onay Bekliyor'
         : status === 'rejected'
         ? 'Reddedildi'
+        : status === 'archived'
+        ? 'Arşivlendi'
+        : status === 'paused'
+        ? 'Durduruldu'
         : status;
 
     return (
@@ -639,6 +646,8 @@ export default function AdminPage() {
                   <option value="pending">Onay Bekleyenler</option>
                   <option value="approved">Onaylananlar</option>
                   <option value="rejected">Reddedilenler</option>
+                  <option value="paused">Durdurulanlar</option>
+                  <option value="archived">Arşivlenenler</option>
                 </select>
               </div>
 
@@ -686,7 +695,9 @@ export default function AdminPage() {
 
                         <td>
                           <div className="actions">
-                            {product.status !== 'approved' && (
+                            {product.status === 'archived' && <small>Arşivlendi — işlem yok</small>}
+                            {product.status === 'paused' && <small>Satıcının yeniden onaya göndermesi bekleniyor</small>}
+                            {['pending', 'rejected'].includes(product.status) && (
                               <button
                                 className="approve"
                                 disabled={updating === product.id}
@@ -699,7 +710,7 @@ export default function AdminPage() {
                               </button>
                             )}
 
-                            {product.status !== 'rejected' && (
+                            {['pending', 'approved'].includes(product.status) && (
                               <button
                                 className="reject"
                                 disabled={updating === product.id}
