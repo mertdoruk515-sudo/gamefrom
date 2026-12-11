@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Search, ShoppingCart, UserRound, Gamepad2,
-  Coins, Gem, ArrowRight, SlidersHorizontal, X, MessageCircle, ChevronDown, LogOut, Headphones, Wallet, ShoppingBag, PlusCircle, ShieldCheck
+  Coins, Gem, ArrowRight, SlidersHorizontal, X, MessageCircle, ChevronDown, LogOut, Headphones, Wallet, ShoppingBag, PlusCircle, ShieldCheck, Package
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 
@@ -239,6 +239,7 @@ export default function HomePage() {
       {admin && <Link href="/admin" className="accountItem text-purple-300 font-bold"><ShieldCheck size={17}/> Yönetici Paneli</Link>}
       <Link href="/profile" className="accountItem"><UserRound size={17}/> Profilim</Link>
       <Link href="/messages" className="accountItem"><MessageCircle size={17}/> Mesajlarım {unreadBadge}</Link>
+      <Link href="/my-listings" className="accountItem"><Package size={17}/> İlanlarım</Link>
       <Link href="/sell" className="accountItem"><PlusCircle size={17}/> İlan Oluştur</Link>
       <Link href="/balance" className="accountItem"><Wallet size={17}/> Bakiyem <small className="ml-auto">₺0,00</small></Link>
       <Link href="/orders" className="accountItem"><ShoppingBag size={17}/> Siparişlerim {orderBadge}</Link>
